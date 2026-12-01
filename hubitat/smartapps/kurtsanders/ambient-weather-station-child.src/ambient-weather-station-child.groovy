@@ -216,7 +216,7 @@ def remoteSensorPage() {
     List keys = info?.keys ?: []
     String cmac = cleanMac(weatherStationMac ?: "")
 
-    dynamicPage(name: "remoteSensorPage", uninstall: false, install: false) {
+    dynamicPage(name: "remoteSensorPage", submitOnChange: true, uninstall: false, install: false) {
         if (keys.contains('tempinf')) {
             def existingConsole = getChildDevice(getRemoteSensorDNI(weatherStationMac, 0))
             section(sectionHeader("Inside Console Sensor Name (Required)")) {
@@ -230,13 +230,13 @@ def remoteSensorPage() {
                     def existingRemote = getChildDevice(getRemoteSensorDNI(weatherStationMac, i))
                     if (keys.contains("temp${i}f")) {
                         input(name: "sensor_${cmac}_${i}", type: "text", title: fmtTitle("Remote #${i} → Temp Sensor"),
-                              defaultValue: existingRemote?.label ?: "Temp Sensor #${i}", required: true)
+                              defaultValue: existingRemote?.label ?: "Temp Sensor #${i}", required: true, submitOnChange: true)
                     } else if (keys.contains("soiltemp${i}")) {
                         input(name: "sensor_${cmac}_${i}", type: "text", title: fmtTitle("Remote #${i} → Soil Temp Sensor"),
-                              defaultValue: existingRemote?.label ?: "Soil Temp Sensor #${i}", required: true)
+                              defaultValue: existingRemote?.label ?: "Soil Temp Sensor #${i}", required: true, submitOnChange: true)
                     } else if (keys.contains("soilhum${i}")) {
                         input(name: "sensor_${cmac}_${i}", type: "text", title: fmtTitle("Remote #${i} → Soil Moisture Sensor"),
-                              defaultValue: existingRemote?.label ?: "Soil Moisture Sensor #${i}", required: true)
+                              defaultValue: existingRemote?.label ?: "Soil Moisture Sensor #${i}", required: true, submitOnChange: true)
                     }
                 }
             }
@@ -245,7 +245,7 @@ def remoteSensorPage() {
             def existingPM = getChildDevice(getPMDNI(weatherStationMac))
             section(sectionHeader("Particulate Monitor Name")) {
                 input(name: "pm_${cmac}", type: "text", title: fmtTitle("Particulate Monitor Name"),
-                      defaultValue: existingPM?.label ?: "AWS Particle Monitor", required: true)
+                      defaultValue: existingPM?.label ?: "AWS Particle Monitor", required: true, submitOnChange: true)
             }
         }
     }
@@ -365,8 +365,8 @@ void addStationChildDevices() {
             } catch (ex) {
                 logErr "Failed to add '${DTHRemoteSensorName()}': ${ex}"
             }
-        } else if (settings["sensor_${cmac}_${i}"] && dev.label != labelVal && dev.label != "AWS-${labelVal}") {
-            dev.label = labelVal
+        } else if (settings["sensor_${cmac}_${i}"] && dev.label != labelVal) {
+            dev.setLabel(labelVal)
         }
     }
 
@@ -380,8 +380,8 @@ void addStationChildDevices() {
             } catch (ex) {
                 logErr "Failed to add '${DTHPMSensorName()}': ${ex}"
             }
-        } else if (settings["pm_${cmac}"] && dev.label != pmLabel && dev.label != "AWS-${pmLabel}") {
-            dev.label = pmLabel
+        } else if (settings["pm_${cmac}"] && dev.label != pmLabel) {
+            dev.setLabel(pmLabel)
         }
     }
 }

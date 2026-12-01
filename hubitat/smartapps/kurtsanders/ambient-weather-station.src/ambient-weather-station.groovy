@@ -406,7 +406,7 @@ def optionsPage() {
 def remoteSensorPage() {
     List<String> effectiveMacs = getEffectiveMacs()
 
-    dynamicPage(name: "remoteSensorPage", nextPage: "optionsPage", uninstall: false, install: false) {
+    dynamicPage(name: "remoteSensorPage", nextPage: "optionsPage", submitOnChange: true, uninstall: false, install: false) {
         effectiveMacs.each { mac ->
             Map info = state.stationCatalog?.get(mac)
             if (!info) return
@@ -441,15 +441,15 @@ def remoteSensorPage() {
                         if (keys.contains("temp${i}f")) {
                             input(name: "sensor_${cmac}_${i}", type: "text",
                                   title: getImage("checkMarkGreen") + fmtTitle("${stationLabel} Remote #${i} → Temp Sensor"),
-                                  defaultValue: existingRemote?.label ?: "Temp Sensor #${i}", required: true)
+                                  defaultValue: existingRemote?.label ?: "Temp Sensor #${i}", required: true, submitOnChange: true)
                         } else if (keys.contains("soiltemp${i}")) {
                             input(name: "sensor_${cmac}_${i}", type: "text",
                                   title: getImage("checkMarkGreen") + fmtTitle("${stationLabel} Remote #${i} → Soil Temp Sensor"),
-                                  defaultValue: existingRemote?.label ?: "Soil Temp Sensor #${i}", required: true)
+                                  defaultValue: existingRemote?.label ?: "Soil Temp Sensor #${i}", required: true, submitOnChange: true)
                         } else if (keys.contains("soilhum${i}")) {
                             input(name: "sensor_${cmac}_${i}", type: "text",
                                   title: getImage("checkMarkGreen") + fmtTitle("${stationLabel} Remote #${i} → Soil Moisture Sensor"),
-                                  defaultValue: existingRemote?.label ?: "Soil Moisture Sensor #${i}", required: true)
+                                  defaultValue: existingRemote?.label ?: "Soil Moisture Sensor #${i}", required: true, submitOnChange: true)
                         }
                     }
                 }
@@ -466,7 +466,7 @@ def remoteSensorPage() {
                         required: false, null
                     input(name: "pm_${cmac}", type: "text",
                           title: fmtTitle("${stationLabel} Particulate Monitor"),
-                          defaultValue: existingPM?.label ?: "AWS Particle Monitor", required: true)
+                          defaultValue: existingPM?.label ?: "AWS Particle Monitor", required: true, submitOnChange: true)
                 }
             }
         }
@@ -1141,8 +1141,8 @@ def addAmbientChildDevices() {
                 } catch (ex) {
                     logErr "Failed to add '${DTHRemoteSensorName()}': ${ex}"
                 }
-            } else if (customLabel && existing.label != labelVal && existing.label != "AWS-${labelVal}") {
-                existing.label = labelVal
+            } else if (customLabel && existing.label != labelVal) {
+                existing.setLabel(labelVal)
             }
         }
 
@@ -1159,8 +1159,8 @@ def addAmbientChildDevices() {
                 } catch (ex) {
                     logErr "Failed to add '${DTHPMSensorName()}': ${ex}"
                 }
-            } else if (customPM && existingPM.label != pmLabel && existingPM.label != "AWS-${pmLabel}") {
-                existingPM.label = pmLabel
+            } else if (customPM && existingPM.label != pmLabel) {
+                existingPM.setLabel(pmLabel)
             }
         }
     }
