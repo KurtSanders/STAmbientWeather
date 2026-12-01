@@ -51,14 +51,36 @@ String getPMDNI(String mac, Boolean legacy = false) {
     return legacy ? DTHDNIPMName() : "${app.id}:${cleanMac(mac)}:PM"
 }
 
+String getLegacyMac() {
+    if (state.legacyMac) return state.legacyMac
+    if (getChildDevice(DTHDNI())) {
+        String candidate = (state.weatherStationMac instanceof String) ? state.weatherStationMac : null
+        if (!candidate) {
+            List<String> eff = getEffectiveMacs()
+            candidate = eff ? eff[0] : null
+        }
+        if (candidate) {
+            state.legacyMac = candidate
+            return candidate
+        }
+    }
+    return null
+}
+
 def resolveStationDevice(String mac) {
-    return getChildDevice(getStationDNI(mac, false)) ?: getChildDevice(getStationDNI(mac, true))
+    def dev = getChildDevice(getStationDNI(mac, false))
+    if (!dev && mac == getLegacyMac()) dev = getChildDevice(getStationDNI(mac, true))
+    return dev
 }
 def resolveRemoteSensorDevice(String mac, Integer idx) {
-    return getChildDevice(getRemoteSensorDNI(mac, idx, false)) ?: getChildDevice(getRemoteSensorDNI(mac, idx, true))
+    def dev = getChildDevice(getRemoteSensorDNI(mac, idx, false))
+    if (!dev && mac == getLegacyMac()) dev = getChildDevice(getRemoteSensorDNI(mac, idx, true))
+    return dev
 }
 def resolvePMDevice(String mac) {
-    return getChildDevice(getPMDNI(mac, false)) ?: getChildDevice(getPMDNI(mac, true))
+    def dev = getChildDevice(getPMDNI(mac, false))
+    if (!dev && mac == getLegacyMac()) dev = getChildDevice(getPMDNI(mac, true))
+    return dev
 }
 
 List<String> getSelectedMacs() {
