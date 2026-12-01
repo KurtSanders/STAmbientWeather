@@ -96,7 +96,7 @@ Map convertStationLastData(Map lastData, Map unitSettings) {
         switch (k) {
             case ~/^temp.*/:
             case ~/^feelsLike.*/:
-            case 'dewPoint':
+            case ~/^dewPoint.*/:
                 if (tUnits == '°C') {
                     tempVar = String.format("%.01f", (v.toFloat() - 32.0f) * 5.0f / 9.0f)
                 }

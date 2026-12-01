@@ -841,7 +841,7 @@ void processStation(Map stationObj, runID = "async") {
 
     Map infoBase = (stationObj.info instanceof Map) ? stationObj.info : [:]
     d.sendEvent(name: 'pwsName',   value: infoBase?.name)
-    d.sendEvent(name: 'location',  value: infoBase?.location)
+    d.sendEvent(name: 'location',  value: infoBase?.location ?: infoBase?.coords?.location)
     d.sendEvent(name: 'lat',       value: infoBase?.coords?.coords?.lat)
     d.sendEvent(name: 'lon',       value: infoBase?.coords?.coords?.lon)
     d.sendEvent(name: 'address',   value: infoBase?.coords?.address)
@@ -858,6 +858,9 @@ void processStation(Map stationObj, runID = "async") {
                 break
             case ~/^tempi?n?f$|^dewPoint$|^feelsLikein$|^feelsLike$/:
                 d.sendEvent(name: "${k}_display", value: "${v}${state.tempUnitsDisplay}")
+                break
+            case ~/^winddir.*/:
+                d.sendEvent(name: "${k}_display", value: "${v}º")
                 break
             case ~/^wind.*|^maxdailygust$/:
                 d.sendEvent(name: "${k}_display", value: "${v} ${state.windUnitsDisplay}")
@@ -889,6 +892,16 @@ void processStation(Map stationObj, runID = "async") {
             case 'battout':
                 k = 'battery'
                 v = v.toInteger() * 100
+                break
+            case 'battrain':
+                v = (showBattery != null && !showBattery) ? 100 : (v.toString().toInteger() * 100)
+                d.sendEvent(name: k, value: v, units: '%', displayed: false)
+                okToSendEvent = false
+                break
+            case 'batt_lightning':
+                v = (showBattery != null && !showBattery) ? 100 : ((v.toInteger() == 0) ? 100 : 0)
+                d.sendEvent(name: k, value: v, units: '%', displayed: false)
+                okToSendEvent = false
                 break
             case ~/^batt[0-9].*/:
                 okToSendEvent = false

@@ -411,13 +411,25 @@ void processStationData(Map stationObj, runID = "async") {
     String serverDate = convertToCurrentTimeZone(rawLastData.date?.toString())
     String updatedStr = tileLastUpdated()
 
+    if (lastData.containsKey('lastRain')) {
+        try {
+            Date dateRain = Date.parse("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", lastData.lastRain.toString())
+            use(TimeCategory) {
+                def m = ((new Date() - dateRain) =~ /(.+)\b,/)
+                if (m.find()) {
+                    d.sendEvent(name: "lastRainDuration", value: m[0][1], displayed: false)
+                }
+            }
+        } catch (ignored) {}
+    }
+
     d.sendEvent(name: "scheduleFreqMin", value: parent?.schedulerFreq ?: 15, descriptionText: "AWS Polling Interval")
     d.sendEvent(name: "lastSTupdate", value: updatedStr)
     d.sendEvent(name: "macAddress", value: weatherStationMac)
 
     Map infoBase = (stationObj.info instanceof Map) ? stationObj.info : [:]
     d.sendEvent(name: 'pwsName',   value: infoBase?.name)
-    d.sendEvent(name: 'location',  value: infoBase?.location)
+    d.sendEvent(name: 'location',  value: infoBase?.location ?: infoBase?.coords?.location)
     d.sendEvent(name: 'lat',       value: infoBase?.coords?.coords?.lat)
     d.sendEvent(name: 'lon',       value: infoBase?.coords?.coords?.lon)
     d.sendEvent(name: 'address',   value: infoBase?.coords?.address)
@@ -434,6 +446,9 @@ void processStationData(Map stationObj, runID = "async") {
                 break
             case ~/^tempi?n?f$|^dewPoint$|^feelsLikein$|^feelsLike$/:
                 d.sendEvent(name: "${k}_display", value: "${v}${unitSettings.tempUnits}")
+                break
+            case ~/^winddir.*/:
+                d.sendEvent(name: "${k}_display", value: "${v}º")
                 break
             case ~/^wind.*|^maxdailygust$/:
                 d.sendEvent(name: "${k}_display", value: "${v} ${unitSettings.windUnits}")
@@ -456,10 +471,38 @@ void processStationData(Map stationObj, runID = "async") {
             case 'date': v = serverDate; break
             case 'battin': k = 'battery'; d.sendEvent(name: k, value: v.toInteger() * 100, units: '%', displayed: false); break
             case 'battout': k = 'battery'; v = v.toInteger() * 100; break
+            case 'battrain':
+                v = (showBattery != null && !showBattery) ? 100 : (v.toString().toInteger() * 100)
+                d.sendEvent(name: k, value: v, units: '%', displayed: false)
+                okToSendEvent = false
+                break
+            case 'batt_lightning':
+                v = (showBattery != null && !showBattery) ? 100 : ((v.toInteger() == 0) ? 100 : 0)
+                d.sendEvent(name: k, value: v, units: '%', displayed: false)
+                okToSendEvent = false
+                break
             case ~/^batt[0-9].*/: okToSendEvent = false; break
             case 'lastRain': v = convertToCurrentTimeZone(v.toString()); break
             case 'lightning_time': v = new Date(v as Long).toString(); break
             case 'tempf': k = 'temperature'; break
+            case 'dewPointin':
+            case 'dewPoint':
+                d.sendEvent(name: k, value: v, units: unitSettings.tempUnits, displayed: false)
+                d.sendEvent(name: k.toLowerCase(), value: v, units: unitSettings.tempUnits, displayed: false)
+                okToSendEvent = false
+                break
+            case 'uv':
+                String uviRange
+                switch (v) {
+                    case { it < 3 }:  uviRange = "Low (${v})"; break
+                    case { it < 6 }:  uviRange = "Medium (${v})"; break
+                    case { it < 8 }:  uviRange = "High (${v})"; break
+                    case { it < 11 }: uviRange = "Very High (${v})"; break
+                    default:          uviRange = "Extreme (${v})"; break
+                }
+                d.sendEvent(name: 'ultravioletIndexDisplay', value: uviRange)
+                k = 'ultravioletIndex'
+                break
             case 'windspeedmph':
                 d.sendEvent(name: "wind", value: v, displayed: false)
                 d.sendEvent(name: "windSpeed", value: v, displayed: false)
@@ -489,6 +532,10 @@ void processStationData(Map stationObj, runID = "async") {
                     remoteSensorDev.sendEvent(name: "temperature", value: v, units: unitSettings.tempUnits)
                     remoteSensorDev.sendEvent(name: "date", value: serverDate, displayed: false)
                     remoteSensorDev.sendEvent(name: "lastSTupdate", value: updatedStr, displayed: false)
+                    def consoleBatt = lastData.containsKey('battout') ? lastData.battout : (lastData.containsKey('battin') ? lastData.battin : null)
+                    if (consoleBatt != null) {
+                        remoteSensorDev.sendEvent(name: "battery", value: consoleBatt.toInteger() * 100, units: "%", displayed: false)
+                    }
                 }
                 break
             case 'humidityin':
@@ -507,7 +554,7 @@ void processStationData(Map stationObj, runID = "async") {
                     remoteSensorDev.sendEvent(name: "date", value: serverDate, displayed: false)
                     String battKey = "batt${idx}"
                     if (lastData.containsKey(battKey)) {
-                        remoteSensorDev.sendEvent(name: "battery", value: lastData[battKey].toInteger() * 100, displayed: false)
+                        remoteSensorDev.sendEvent(name: "battery", value: lastData[battKey].toInteger() * 100, units: "%", displayed: false)
                     }
                 }
                 okToSendEvent = false
@@ -527,6 +574,11 @@ void processStationData(Map stationObj, runID = "async") {
                     remoteSensorDev.sendEvent(name: k, value: v)
                     remoteSensorDev.sendEvent(name: "lastSTupdate", value: updatedStr, displayed: false)
                     remoteSensorDev.sendEvent(name: "date", value: serverDate, displayed: false)
+                    if (lastData.containsKey("batt_25")) {
+                        remoteSensorDev.sendEvent(name: "battery", value: lastData.batt_25.toInteger() * 100, units: "%", displayed: false)
+                    } else if (lastData.containsKey("batt_co2")) {
+                        remoteSensorDev.sendEvent(name: "battery", value: lastData.batt_co2.toInteger() * 100, units: "%", displayed: false)
+                    }
                 }
                 okToSendEvent = false
                 break
