@@ -217,6 +217,16 @@ def remoteSensorPage() {
     String cmac = cleanMac(weatherStationMac ?: "")
 
     dynamicPage(name: "remoteSensorPage", submitOnChange: true, uninstall: false, install: false) {
+        if (weatherStationMac) {
+            def existingStation = getChildDevice(getStationDNI(weatherStationMac))
+            if (existingStation && settings["station_${cmac}"] == null) {
+                app.updateSetting("station_${cmac}", [type: "string", value: existingStation.label ?: existingStation.name])
+            }
+            section(sectionHeader("Main Weather Station Device Name")) {
+                input(name: "station_${cmac}", type: "text", title: fmtTitle("Device label for main weather station"),
+                      required: true, defaultValue: existingStation?.label ?: existingStation?.name ?: "AWS-${info?.name ?: weatherStationMac}", submitOnChange: true)
+            }
+        }
         if (keys.contains('tempinf')) {
             def existingConsole = getChildDevice(getRemoteSensorDNI(weatherStationMac, 0))
             section(sectionHeader("Inside Console Sensor Name (Required)")) {
@@ -336,12 +346,16 @@ void addStationChildDevices() {
     String cmac = cleanMac(weatherStationMac)
 
     String stationDNI = getStationDNI(weatherStationMac)
-    if (!getChildDevice(stationDNI)) {
+    def stationDev = getChildDevice(stationDNI)
+    String customStationLabel = settings["station_${cmac}"]
+    if (!stationDev) {
         try {
-            addChildDevice(DTHnamespace(), DTHName(), stationDNI, null, ["name": "${stationName}-Console", "label": "AWS-${stationName}", completedSetup: true])
+            addChildDevice(DTHnamespace(), DTHName(), stationDNI, null, ["name": "${stationName}-Console", "label": customStationLabel ?: "AWS-${stationName}", completedSetup: true])
         } catch (ex) {
             logErr "Failed to add '${DTHName()}': ${ex}"
         }
+    } else if (customStationLabel && stationDev.label != customStationLabel) {
+        stationDev.setLabel(customStationLabel)
     }
 
     // Inside console sensor (index 0) + remote sensors (1..MaxNumRemoteSensors)
@@ -360,8 +374,9 @@ void addStationChildDevices() {
         String dni = getRemoteSensorDNI(weatherStationMac, i)
         def dev = getChildDevice(dni)
         if (!dev) {
+            String newLabel = labelVal.toUpperCase().startsWith("AWS") ? labelVal : "AWS-${labelVal}"
             try {
-                addChildDevice(DTHnamespace(), DTHRemoteSensorName(), dni, null, ["name": "${stationName}-${labelVal}", "label": "AWS-${labelVal}", completedSetup: true])
+                addChildDevice(DTHnamespace(), DTHRemoteSensorName(), dni, null, ["name": "${stationName}-${labelVal}", "label": newLabel, completedSetup: true])
             } catch (ex) {
                 logErr "Failed to add '${DTHRemoteSensorName()}': ${ex}"
             }
@@ -375,8 +390,9 @@ void addStationChildDevices() {
         String dni = getPMDNI(weatherStationMac)
         def dev = getChildDevice(dni)
         if (!dev) {
+            String newPMLabel = pmLabel.toUpperCase().startsWith("AWS") ? pmLabel : "AWS-${pmLabel}"
             try {
-                addChildDevice(DTHnamespace(), DTHPMSensorName(), dni, null, ["name": "${stationName}-${pmLabel}", "label": "AWS-${pmLabel}", completedSetup: true])
+                addChildDevice(DTHnamespace(), DTHPMSensorName(), dni, null, ["name": "${stationName}-${pmLabel}", "label": newPMLabel, completedSetup: true])
             } catch (ex) {
                 logErr "Failed to add '${DTHPMSensorName()}': ${ex}"
             }

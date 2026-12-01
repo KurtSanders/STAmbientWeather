@@ -436,6 +436,19 @@ def remoteSensorPage() {
             List keys = info.keys ?: []
             String stationLabel = info.name ?: mac
 
+            def existingStation = resolveStationDevice(mac)
+            if (existingStation && settings["station_${cmac}"] == null) {
+                app.updateSetting("station_${cmac}", [type: "string", value: existingStation.label ?: existingStation.name])
+            }
+            section(sectionHeader("${stationLabel}: Main Weather Station Device Name")) {
+                input(name: "station_${cmac}",
+                      type: "text",
+                      title: fmtTitle("Device label for main weather station (${stationLabel})"),
+                      required: true,
+                      defaultValue: existingStation?.label ?: existingStation?.name ?: "AWS-${stationLabel}",
+                      submitOnChange: true)
+            }
+
             def existingConsole = resolveRemoteSensorDevice(mac, 0)
             if (existingConsole && settings["sensor_${cmac}_0"] == null) {
                 app.updateSetting("sensor_${cmac}_0", [type: "string", value: existingConsole.label])
@@ -1128,16 +1141,19 @@ def addAmbientChildDevices() {
 
         // 1. Main Station Console Device
         def stationDev = resolveStationDevice(mac)
+        String customStationLabel = settings["station_${cmac}"]
         if (!stationDev) {
             String dni = getStationDNI(mac, false)
             String awsName = "${stationName}-Console"
-            String awsLabel = (effectiveMacs.size() > 1) ? "AWS-${stationName}" : "AWS-Console"
+            String awsLabel = customStationLabel ?: ((effectiveMacs.size() > 1) ? "AWS-${stationName}" : "AWS-Console")
             try {
                 addChildDevice(DTHnamespace(), DTHName(), dni, null, ["name": awsName, "label": awsLabel, completedSetup: true])
                 logInfo "Added station device '${awsLabel}' with DNI '${dni}'"
             } catch (ex) {
                 logErr "Failed to add '${DTHName()}': ${ex}"
             }
+        } else if (customStationLabel && stationDev.label != customStationLabel) {
+            stationDev.setLabel(customStationLabel)
         }
 
         // 2. Remote Sensors (0 = inside console, 1..8 = remote sensors)
@@ -1157,9 +1173,10 @@ def addAmbientChildDevices() {
             def existing = resolveRemoteSensorDevice(mac, i)
             if (!existing) {
                 String dni = getRemoteSensorDNI(mac, i, false)
+                String newLabel = labelVal.toUpperCase().startsWith("AWS") ? labelVal : "AWS-${labelVal}"
                 try {
-                    addChildDevice(DTHnamespace(), DTHRemoteSensorName(), dni, null, ["name": "${stationName}-${labelVal}", "label": "AWS-${labelVal}", completedSetup: true])
-                    logInfo "Added remote sensor #${i} '${labelVal}' with DNI '${dni}'"
+                    addChildDevice(DTHnamespace(), DTHRemoteSensorName(), dni, null, ["name": "${stationName}-${labelVal}", "label": newLabel, completedSetup: true])
+                    logInfo "Added remote sensor #${i} '${newLabel}' with DNI '${dni}'"
                 } catch (ex) {
                     logErr "Failed to add '${DTHRemoteSensorName()}': ${ex}"
                 }
@@ -1175,9 +1192,10 @@ def addAmbientChildDevices() {
             def existingPM = resolvePMDevice(mac)
             if (!existingPM) {
                 String dni = getPMDNI(mac, false)
+                String newPMLabel = pmLabel.toUpperCase().startsWith("AWS") ? pmLabel : "AWS-${pmLabel}"
                 try {
-                    addChildDevice(DTHnamespace(), DTHPMSensorName(), dni, null, ["name": "${stationName}-${pmLabel}", "label": "AWS-${pmLabel}", completedSetup: true])
-                    logInfo "Added particulate monitor '${pmLabel}' with DNI '${dni}'"
+                    addChildDevice(DTHnamespace(), DTHPMSensorName(), dni, null, ["name": "${stationName}-${pmLabel}", "label": newPMLabel, completedSetup: true])
+                    logInfo "Added particulate monitor '${newPMLabel}' with DNI '${dni}'"
                 } catch (ex) {
                     logErr "Failed to add '${DTHPMSensorName()}': ${ex}"
                 }
