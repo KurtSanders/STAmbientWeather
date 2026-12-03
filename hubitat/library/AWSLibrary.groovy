@@ -528,7 +528,7 @@ Map dispatchStationEvents(Map stationObj, Map devices, Map unitSettings, Map opt
     d.sendEvent(name: 'lon',       value: infoBase?.coords?.coords?.lon)
     d.sendEvent(name: 'address',   value: infoBase?.coords?.address)
     def elev = infoBase?.coords?.elevation
-    d.sendEvent(name: 'elevation', value: (elev != null) ? (Math.round((elev as Double) * 10000d) / 10000d) : null)
+    d.sendEvent(name: 'elevation', value: (elev != null) ? Math.round(elev as Double).toInteger() : null)
 
     String solarDispVal = null
     lastData.each { k, v ->

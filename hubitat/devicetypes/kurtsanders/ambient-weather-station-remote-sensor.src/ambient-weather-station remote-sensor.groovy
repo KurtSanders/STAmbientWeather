@@ -73,12 +73,14 @@ def refresh() {
 }
 def initialize() {
     checkLogLevel()
+    state.dataFieldsWiki = "<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"${DEVICE_DATA_SPECS}\">Wiki Device Data Specs Link</a>"
+    state.webLink = "<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"${COMM_LINK}\">Hubitat Community Support</a>"
 }
 def installed() {
-    checkLogLevel()
+    initialize()
 }
 def updated() {
-    checkLogLevel()
+    initialize()
 }
 
 preferences {
