@@ -139,6 +139,9 @@ flowchart TD
 |attribute|windVector|string|
 
 
+### Known Limitations
+* **Missing Battery Levels on Some Station Models:** Some Ambient Weather station consoles or older firmware versions do not upload battery telemetry (`battout`, `battin`, `batt1..8`, etc.) to the AmbientWeather.net cloud API. If a station's API payload does not include any `batt*` fields, the Hubitat device's `battery` attribute will remain unpopulated. When `batt*` fields *are* reported, Ambient Weather only provides binary OK/Low status (`0%` or `100%`).
+
 ### Requirements:
 * You must create your own and have access to the following **private data strings** displayed at your [AWS Account](https://ambientweather.net/account)  and [My Devices](https://ambientweather.net/devices) webpages. 
     * [Locate your weather station's MAC address](https://ambientweather.net/devices)
