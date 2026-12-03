@@ -426,7 +426,7 @@ def optionsPage() {
                 href(name: "dashboardLink", title: fmtTitle("Open Live Multi-Station Weather Dashboard"),
                      description: fmtDesc("Opens in new tab — or paste this URL into a Hubitat Dashboard iframe tile"),
                      style: "external", url: dashUrl)
-                paragraph fmtDesc("<b>Dashboard URL:</b> <code>${dashUrl}</code>")
+                paragraph fmtDesc("<b>Dashboard URL:</b> <a href=\"${dashUrl}\" target=\"_blank\" rel=\"noopener noreferrer\"><code>${dashUrl}</code></a>")
             }
             href(name: "dashboardConfigLink", title: fmtTitle("Select Weather Sections to Display on Web Dashboard"),
                  description: (dashboardShowAll != false) ? "<span style=\"color:green\">Showing ALL weather sections (default)</span>" : "<span style=\"color:blue\">Showing ${dashboardSections?.size() ?: 0} selected section(s)</span>",
@@ -1385,6 +1385,7 @@ def renderDashboardJson() {
 
     List<Map> stations = allStationDevs.collect { dev ->
         [
+            id              : dev.id,
             label           : dev.displayName,
             pwsName         : dev.currentValue("pwsName") ?: dev.displayName,
             location        : dev.currentValue("location") ?: "",
@@ -1443,6 +1444,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 .card{background:linear-gradient(145deg,#111827,#1e293b);border:1px solid #334155;border-radius:14px;padding:14px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
 .hdr{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid #334155;padding-bottom:8px;margin-bottom:10px}
 .hdr h2{font-size:16px;color:#f8fafc}
+.hdr h2 a{color:#f8fafc;text-decoration:none;display:inline-flex;align-items:center;gap:5px}
+.hdr h2 a:hover{color:#38bdf8;text-decoration:underline}
 .hdr small{color:#94a3b8;font-size:11px;display:block}
 .hero{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
 .temp{font-size:36px;font-weight:800;line-height:1}
@@ -1492,7 +1495,8 @@ async function load(){
       const row=(wsBox||rainBox)?'<div class="row">'+wsBox+rainBox+'</div>':'';
       const showLight=has('lightning')&&s.lightning_day!=null;
       const badges=(showLight||batt.length)?'<div class="badges">'+(showLight?'<span class="bpill">⚡ Today: '+s.lightning_day+' ('+(s.lightning_dist||'--')+' mi)</span>':'')+batt.map(b=>'<span class="bpill">🔋 '+b+'</span>').join('')+'</div>':'';
-      return '<div class="card"><div class="hdr"><div><h2>'+(s.pwsName||s.label)+'</h2><small>'+(s.location||'')+(s.macAddress?' • '+s.macAddress:'')+'</small></div><small>'+(s.date||'')+'</small></div>'+hero+row+badges+'</div>';
+      const titleHtml=s.id?'<a href="/device/edit/'+s.id+'" target="_blank" rel="noopener noreferrer" title="Open Hubitat Device Page">'+(s.pwsName||s.label)+' <span style="font-size:12px;color:#38bdf8">↗</span></a>':(s.pwsName||s.label);
+      return '<div class="card"><div class="hdr"><div><h2>'+titleHtml+'</h2><small>'+(s.location||'')+(s.macAddress?' • '+s.macAddress:'')+'</small></div><small>'+(s.date||'')+'</small></div>'+hero+row+badges+'</div>';
     }).join('');
   }catch(e){document.getElementById('upd').textContent='Error loading data';}
 }
