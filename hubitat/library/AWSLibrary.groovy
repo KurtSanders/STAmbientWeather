@@ -445,26 +445,15 @@ Map<String, String> buildStationHtmlTiles(Map infoBase, Map lastData, Map unitSe
     if (extra.enableRainTile != false) tiles.rainTile = rHtml.take(1020)
     if (extra.enableComboTile != false) {
         Boolean isVert = (extra.comboOrientation == "vertical")
-        String dirCss = isVert ? "flex-direction:column;gap:5px" : "flex-direction:row;gap:8px;align-items:stretch"
-        String divStyle = isVert ? "border-top:1px solid #1e293b;padding-top:4px" : "flex:1;border-left:1px solid #1e293b;padding-left:6px"
-        String c1 = "<div style='flex:1'>" +
-            "<div style='color:#93c5fd;font-weight:700'>${stationName}</div>" +
-            "<div style='font-size:18px;font-weight:700;color:${tCol}'>${mainTemp != null ? mainTemp + tU : '--'} <span style='font-size:11px;color:#cbd5e1'>${mainHum != null ? mainHum + '%' : ''}</span></div>" +
-            "<div>Feel:<b>${mainFeel != null ? mainFeel + tU : '--'}</b> Dew:<b>${mainDew != null ? mainDew + tU : '--'}</b></div>" +
-            "<div style='color:#94a3b8'>Baro:<b>${lastData.baromrelin != null ? lastData.baromrelin + ' ' + bU : '--'}</b>" +
-            (lastData.tempf != null && lastData.tempinf != null ? " In:<b>${lastData.tempinf}${tU}</b>" : "") + "</div></div>"
-        String c2 = "<div style='${divStyle}'>" +
-            "<div style='color:#38bdf8;font-weight:700'>Wind &amp; Solar</div>" +
-            "<div><b>${lastData.windspeedmph != null ? lastData.windspeedmph + ' ' + wU : '--'}</b> <span style='color:#94a3b8'>${dirTxt}</span></div>" +
-            "<div>Gust:<b>${lastData.windgustmph != null ? lastData.windgustmph + ' ' + wU : '--'}</b> Max:<b>${lastData.maxdailygust != null ? lastData.maxdailygust + ' ' + wU : '--'}</b></div>" +
-            "<div><span style='background:${uvCol};color:#0f172a;font-weight:700;padding:0 4px;border-radius:3px'>UV ${uvVal != null ? uvVal : '--'}</span> <span style='color:#fde047'>${srTxt}</span></div></div>"
-        String c3 = "<div style='${divStyle}'>" +
-            "<div style='color:#60a5fa;font-weight:700'>Rain</div>" +
-            "<div>D:<b>${lastData.dailyrainin != null ? lastData.dailyrainin : 0}</b> H:<b>${lastData.hourlyrainin != null ? lastData.hourlyrainin : 0}${mU}</b></div>" +
-            "<div>W:<b>${lastData.weeklyrainin != null ? lastData.weeklyrainin : 0}</b> Y:<b>${totRain != null ? totRain : 0}${mU}</b></div>" +
-            (lastData.containsKey("lightning_day") ? "<div style='color:#fcd34d'>⚡${lastData.lightning_day} (${lastData.lightning_distance ?: '--'}mi)</div>" : (extra?.lastRainStr ? "<div style='color:#94a3b8'>${extra.lastRainStr}</div>" : "")) +
-            "</div>"
-        String combo = "<div style='font-family:sans-serif;background:#0f172a;color:#f1f5f9;border-radius:8px;padding:6px;font-size:10px;line-height:1.3;text-align:left;display:flex;${dirCss}'>${c1}${c2}${c3}</div>"
+        String dirCss = isVert ? ";flex-direction:column" : ""
+        String divStyle = isVert ? "border-top:1px solid #334155;padding-top:3px" : "border-left:1px solid #334155;padding-left:6px"
+        String baroTxt = lastData.baromrelin != null ? "${lastData.baromrelin} ${bU}" : "--"
+        String inTxt = (lastData.tempf != null && lastData.tempinf != null) ? " In:<b>${lastData.tempinf}${tU}</b>" : ""
+        String rainExtra = lastData.containsKey("lightning_day") ? "<br><span style='color:#fcd34d'>⚡${lastData.lightning_day} (${lastData.lightning_distance ?: '--'}mi)</span>" : (extra?.lastRainStr ? "<br><span style='color:#94a3b8'>${extra.lastRainStr}</span>" : "")
+        String c1 = "<div style='flex:1'><b style='color:#93c5fd'>${stationName}</b><br><b style='font-size:17px;color:${tCol}'>${mainTemp != null ? mainTemp + tU : '--'}</b> ${mainHum != null ? mainHum + '%' : ''}<br>Feel:<b>${mainFeel != null ? mainFeel + tU : '--'}</b> Dew:<b>${mainDew != null ? mainDew + tU : '--'}</b><br><span style='color:#94a3b8'>Baro:<b>${baroTxt}</b>${inTxt}</span></div>"
+        String c2 = "<div style='flex:1;${divStyle}'><b style='color:#38bdf8'>Wind &amp; Solar</b><br><b>${lastData.windspeedmph != null ? lastData.windspeedmph + ' ' + wU : '--'}</b> ${dirTxt}<br>Gust:<b>${lastData.windgustmph != null ? lastData.windgustmph + ' ' + wU : '--'}</b> Max:<b>${lastData.maxdailygust != null ? lastData.maxdailygust + ' ' + wU : '--'}</b><br><span style='background:${uvCol};color:#000;font-weight:700;padding:0 4px;border-radius:3px'>UV ${uvVal != null ? uvVal : '--'}</span> <span style='color:#fde047'>${srTxt}</span></div>"
+        String c3 = "<div style='flex:1;${divStyle}'><b style='color:#60a5fa'>Rain</b><br>D:<b>${lastData.dailyrainin != null ? lastData.dailyrainin : 0}</b> H:<b>${lastData.hourlyrainin != null ? lastData.hourlyrainin : 0}${mU}</b><br>W:<b>${lastData.weeklyrainin != null ? lastData.weeklyrainin : 0}</b> Y:<b>${totRain != null ? totRain : 0}${mU}</b>${rainExtra}</div>"
+        String combo = "<div style='background:#0f172a;color:#f1f5f9;border-radius:8px;padding:6px;font:10px/1.3 sans-serif;text-align:left;display:flex;gap:6px${dirCss}'>${c1}${c2}${c3}</div>"
         tiles.comboTile = combo.take(1020)
     }
     return tiles
