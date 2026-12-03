@@ -894,7 +894,8 @@ void processStation(Map stationObj, runID = "async") {
         enableWindSolarTile: (enableWindSolarTile != false),
         enableRainTile     : (enableRainTile != false),
         enableComboTile    : (enableComboTile != false),
-        comboOrientation   : comboTileOrientation ?: "horizontal"
+        comboOrientation   : comboTileOrientation ?: "horizontal",
+        tileSize           : htmlTileSize ?: "compact"
     ])
     if (currUtc) state.lastDateUtc[cmac] = currUtc
     notifyEventsForStation(stationObj, lastData)
@@ -1087,12 +1088,14 @@ String htmlTilesSummary() {
     if (enableWeatherTile != false) enabled << "weatherTile"
     if (enableWindSolarTile != false) enabled << "windSolarTile"
     if (enableRainTile != false) enabled << "rainTile"
-    return enabled ? "<span style=\"color:green\">Enabled: ${enabled.join(', ')}</span>" : "<span style=\"color:orange\">All HTML tile attributes disabled</span>"
+    String sz = htmlTileSize ?: 'compact'
+    return enabled ? "<span style=\"color:green\">Enabled (${sz}): ${enabled.join(', ')}</span>" : "<span style=\"color:orange\">All HTML tile attributes disabled</span>"
 }
 
 def htmlTilesPage() {
     dynamicPage(name: "htmlTilesPage", title: "HTML Device Tile Attributes", nextPage: "optionsPage", submitOnChange: true, uninstall: false, install: false) {
         section(sectionHeader("Enable / Disable HTML Tile Attributes on Station Devices")) {
+            input(name: "htmlTileSize", type: "enum", title: fmtTitle("HTML Tile Text Size"), options: ['compact': 'Compact (10-11px)', 'medium': 'Medium (12-13px)', 'large': 'Large (14-15px)'], defaultValue: 'compact', required: true, submitOnChange: true)
             input(name: "enableComboTile", type: "bool", title: fmtTitle("Generate 'comboTile' (All-in-One Weather, Wind/Solar & Rain)"), defaultValue: true, required: true, submitOnChange: true)
             if (enableComboTile != false) {
                 input(name: "comboTileOrientation", type: "enum", title: fmtTitle("comboTile Layout Orientation"), options: ['horizontal': 'Horizontal (Side-by-Side)', 'vertical': 'Vertical (Stacked)'], defaultValue: 'horizontal', required: true, submitOnChange: true)

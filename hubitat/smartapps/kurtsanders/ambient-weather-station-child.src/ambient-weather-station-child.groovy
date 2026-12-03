@@ -450,7 +450,8 @@ void processStationData(Map stationObj, runID = "async") {
         enableWindSolarTile: (parent?.settings?.enableWindSolarTile != false),
         enableRainTile     : (parent?.settings?.enableRainTile != false),
         enableComboTile    : (parent?.settings?.enableComboTile != false),
-        comboOrientation   : parent?.settings?.comboTileOrientation ?: "horizontal"
+        comboOrientation   : parent?.settings?.comboTileOrientation ?: "horizontal",
+        tileSize           : parent?.settings?.htmlTileSize ?: "compact"
     ])
     if (currUtc) state.lastDateUtc = currUtc
     notifyEvents(stationObj, lastData)
