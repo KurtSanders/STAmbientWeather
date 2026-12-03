@@ -20,7 +20,7 @@ import groovy.transform.Field
 #include kurtsanders.AWSLibrary
 
 @Field static String PARENT_DEVICE_NAME            = "Ambient Weather Station"
-@Field static final String VERSION                 = "6.8.0"
+@Field static final String VERSION                 = "6.9.0"
 
 metadata {
     definition (name: PARENT_DEVICE_NAME,
@@ -119,6 +119,9 @@ metadata {
         attribute "scheduleFreqMin", "number"
         attribute "version", "string"
         attribute "date", "string"
+        attribute "weatherTile", "string"
+        attribute "windSolarTile", "string"
+        attribute "rainTile", "string"
 
         // Commands
         command "refresh"

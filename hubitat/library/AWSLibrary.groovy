@@ -11,7 +11,7 @@ library (
     name: "AWSLibrary",
     namespace: "kurtsanders",
     documentationLink: "https://github.com/KurtSanders/STAmbientWeather/blob/master/README.md",
-    version: "1.3.0",
+    version: "1.4.0",
     disclaimer: "This library is only for use with SanderSoft Apps and Drivers."
 )
 
@@ -38,7 +38,7 @@ import java.util.TimeZone
 @Field static final List   DATE_KEYS_TO_KEEP       = ["date", "tz", "dateutc"]
 
 def setLibraryVersion() {
-    state.libraryVersion = "1.3.0"
+    state.libraryVersion = "1.4.0"
 }
 
 def uninstalled() {
@@ -374,4 +374,79 @@ void logDebug(String msg) {
 
 void logTrace(String msg) {
         if (logLevelInfo.level>=5) log.trace "${logMessage(msg)}"
+}
+
+String tempColorHex(def tempVal, String tUnits = "°F") {
+    if (tempVal == null) return "#94a3b8"
+    Float tF = (tUnits == "°C") ? (tempVal.toFloat() * 9.0f / 5.0f + 32.0f) : tempVal.toFloat()
+    if (tF < 32.0f) return "#38bdf8"
+    if (tF < 50.0f) return "#60a5fa"
+    if (tF < 70.0f) return "#34d399"
+    if (tF < 85.0f) return "#fbbf24"
+    return "#f87171"
+}
+
+Map<String, String> buildStationHtmlTiles(Map infoBase, Map lastData, Map unitSettings, Map extra = [:]) {
+    String tU = unitSettings?.tempUnits ?: "°F"
+    String wU = unitSettings?.windUnits ?: "mph"
+    String mU = unitSettings?.measureUnits ?: "in"
+    String bU = unitSettings?.baroUnits ?: "inHg"
+    String sU = extra?.solarUnits ?: "W/m²"
+    String stationName = (infoBase?.name ?: "Weather Station").toString().take(26)
+    String box = "font-family:sans-serif;background:#0f172a;color:#f1f5f9;border-radius:8px;padding:6px 8px;font-size:11px;line-height:1.35;text-align:left;"
+
+    // 1. weatherTile
+    def mainTemp = lastData.tempf != null ? lastData.tempf : (lastData.temp1f != null ? lastData.temp1f : lastData.tempinf)
+    def mainHum  = lastData.humidity != null ? lastData.humidity : (lastData.humidity1 != null ? lastData.humidity1 : lastData.humidityin)
+    def mainFeel = lastData.feelsLike != null ? lastData.feelsLike : lastData.feelsLikein
+    def mainDew  = lastData.dewPoint != null ? lastData.dewPoint : lastData.dewPointin
+    String tCol = tempColorHex(mainTemp, tU)
+    String wHtml = "<div style='${box}'>" +
+        "<div style='color:#93c5fd;font-weight:700;font-size:11px'>${stationName}</div>" +
+        "<div style='font-size:22px;font-weight:700;color:${tCol};margin:2px 0'>${mainTemp != null ? mainTemp + tU : '--'} <span style='font-size:12px;color:#cbd5e1'>${mainHum != null ? mainHum + '%' : ''}</span></div>" +
+        "<div style='color:#cbd5e1'>Feels: <b>${mainFeel != null ? mainFeel + tU : '--'}</b> | Dew: <b>${mainDew != null ? mainDew + tU : '--'}</b></div>" +
+        "<div style='color:#94a3b8'>Baro: <b>${lastData.baromrelin != null ? lastData.baromrelin + ' ' + bU : '--'}</b></div>"
+    if (lastData.tempf != null && lastData.tempinf != null) {
+        wHtml += "<div style='color:#94a3b8'>Inside: <b>${lastData.tempinf}${tU}</b> / ${lastData.humidityin ?: '--'}%</div>"
+    }
+    wHtml += "</div>"
+
+    // 2. windSolarTile
+    def uvVal = lastData.uv
+    String uvCol = "#22c55e"; String uvLbl = "Low"
+    if (uvVal != null) {
+        Float u = uvVal.toFloat()
+        if (u >= 11) { uvCol = "#a855f7"; uvLbl = "Extreme" }
+        else if (u >= 8) { uvCol = "#ef4444"; uvLbl = "Very High" }
+        else if (u >= 6) { uvCol = "#f97316"; uvLbl = "High" }
+        else if (u >= 3) { uvCol = "#eab308"; uvLbl = "Mod" }
+    }
+    String dirTxt = lastData.winddir != null ? "${degToCompass(lastData.winddir, false)} (${lastData.winddir}º)" : "--"
+    String srTxt = extra?.solarDisplay ?: (lastData.solarradiation != null ? "${lastData.solarradiation} ${sU}" : "--")
+    String wsHtml = "<div style='${box}'>" +
+        "<div style='color:#38bdf8;font-weight:700'>Wind &amp; Solar</div>" +
+        "<div style='margin:2px 0'><b style='font-size:14px;color:#f8fafc'>${lastData.windspeedmph != null ? lastData.windspeedmph + ' ' + wU : '--'}</b> <span style='color:#94a3b8'>${dirTxt}</span></div>" +
+        "<div style='color:#cbd5e1'>Gust: <b>${lastData.windgustmph != null ? lastData.windgustmph + ' ' + wU : '--'}</b> | Max: <b>${lastData.maxdailygust != null ? lastData.maxdailygust + ' ' + wU : '--'}</b></div>" +
+        "<div style='margin-top:3px'><span style='background:${uvCol};color:#0f172a;font-weight:700;padding:1px 5px;border-radius:4px'>UV ${uvVal != null ? uvVal : '--'} (${uvLbl})</span> <span style='color:#fde047;margin-left:4px'>${srTxt}</span></div>" +
+        "</div>"
+
+    // 3. rainTile
+    def totRain = lastData.yearlyrainin != null ? lastData.yearlyrainin : lastData.totalrainin
+    String rHtml = "<div style='${box}'>" +
+        "<div style='color:#60a5fa;font-weight:700'>Rain &amp; Alerts</div>" +
+        "<div>Day: <b>${lastData.dailyrainin != null ? lastData.dailyrainin : 0}</b> | Hr: <b>${lastData.hourlyrainin != null ? lastData.hourlyrainin : 0} ${mU}</b></div>" +
+        "<div style='color:#cbd5e1'>Wk: <b>${lastData.weeklyrainin != null ? lastData.weeklyrainin : 0}</b> | Yr: <b>${totRain != null ? totRain : 0} ${mU}</b></div>"
+    if (extra?.lastRainStr) {
+        rHtml += "<div style='color:#94a3b8'>Last: ${extra.lastRainStr}</div>"
+    }
+    if (lastData.containsKey("lightning_day")) {
+        rHtml += "<div style='color:#fcd34d'>⚡ Today: <b>${lastData.lightning_day}</b> (${lastData.lightning_distance ?: '--'} mi)</div>"
+    }
+    rHtml += "</div>"
+
+    return [
+        weatherTile  : wHtml.take(1020),
+        windSolarTile: wsHtml.take(1020),
+        rainTile     : rHtml.take(1020)
+    ]
 }

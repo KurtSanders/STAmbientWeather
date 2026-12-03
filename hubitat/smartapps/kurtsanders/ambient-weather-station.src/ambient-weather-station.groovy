@@ -19,10 +19,10 @@
 
 #include kurtsanders.AWSLibrary
 @Field static String PARENT_DEVICE_NAME            = "Ambient Weather Station"
-@Field static final String VERSION                 = "7.0.0"
+@Field static final String VERSION                 = "7.1.0"
 
 //************************************ Version Specific ***********************************
-String appModified()			{ return "Nov-23-2026" }
+String appModified()			{ return "Dec-03-2026" }
 //*************************************** Constants ***************************************
 
 String appNameVersion() 		{ return "Ambient Weather Station " + VERSION }
@@ -123,8 +123,14 @@ definition(
     documentationLink : COMM_LINK,
     singleInstance    : false,
     pausable          : false,
+    oauth             : true,
     menu              : "Integrations"
 )
+
+mappings {
+    path("/dashboard") { action: [GET: "renderDashboardHtml"] }
+    path("/data")      { action: [GET: "renderDashboardJson"] }
+}
 
 preferences {
     page(name: "apiPage")
@@ -134,6 +140,7 @@ preferences {
     page(name: "remoteSensorPage")
     page(name: "notifyPage")
     page(name: "DataPage")
+    page(name: "dashboardPage")
 }
 
 def apiPage() {
@@ -410,6 +417,21 @@ def optionsPage() {
                   required: false,
                   submitOnChange: true)
         }
+        if (!state.accessToken) {
+            try { createAccessToken() } catch (ignored) {}
+        }
+        section(sectionHeader("Multi-Station Web Dashboard (Local Hubitat URL / iframe)")) {
+            if (state.accessToken) {
+                String dashUrl = "${getFullLocalApiServerUrl()}/dashboard?access_token=${state.accessToken}"
+                href(name: "dashboardLink", title: fmtTitle("Open Live Multi-Station Weather Dashboard"),
+                     description: fmtDesc("Opens in new tab — or paste this URL into a Hubitat Dashboard iframe tile"),
+                     style: "external", url: dashUrl)
+                paragraph fmtDesc("<b>Dashboard URL:</b> <code>${dashUrl}</code>")
+            }
+            href(name: "dashboardConfigLink", title: fmtTitle("Select Weather Sections to Display on Web Dashboard"),
+                 description: (dashboardShowAll != false) ? "<span style=\"color:green\">Showing ALL weather sections (default)</span>" : "<span style=\"color:blue\">Showing ${dashboardSections?.size() ?: 0} selected section(s)</span>",
+                 page: "dashboardPage")
+        }
         section(sectionHeader("AWS Logging Options")) {
             if (logLevel == null && logLevelTime == null) {
                 log.info "${app.name}: Setting Initial logLevel and logLevelTime defaults"
@@ -567,6 +589,9 @@ def appButtonHandler(String buttonName) {
 
 def initialize() {
     logInfo "initialize()"
+    if (!state.accessToken) {
+        try { createAccessToken() } catch (ignored) {}
+    }
     // Remove legacy bloated state keys if upgrading from v6.x
     state.remove("respdata")
     state.remove("ambientMap")
@@ -1128,6 +1153,15 @@ void processStation(Map stationObj, runID = "async") {
         }
     }
 
+    Map htmlTiles = buildStationHtmlTiles(infoBase, lastData, unitSettings, [
+        solarUnits  : solarRadiationTileDisplayUnits ?: "W/m²",
+        solarDisplay: d.currentValue("solarradiation_display"),
+        lastRainStr : lastData.lastRain ? convertToCurrentTimeZone(lastData.lastRain.toString()) : null
+    ])
+    htmlTiles.each { tileName, tileHtml ->
+        d.sendEvent(name: tileName, value: tileHtml)
+    }
+
     notifyEventsForStation(stationObj, lastData)
 }
 
@@ -1310,4 +1344,159 @@ void send_message(String msgData) {
     if (pushoverEnabled && settings.pushoverDevices != null) {
         settings.pushoverDevices.each { it.deviceNotification(msgData) }
     }
+}
+
+def dashboardPage() {
+    Map sectionOptions = [
+        temp     : "Outdoor Temperature, Feels Like, Dew Point & Humidity",
+        inside   : "Inside Console Temperature & Humidity",
+        baro     : "Barometric Pressure",
+        wind     : "Wind Speed, Gust & Direction Compass",
+        uvSolar  : "UV Index & Solar Radiation",
+        rain     : "Rainfall Totals & Last Rain",
+        lightning: "Lightning Strikes & Distance",
+        battery  : "Sensor Battery Levels"
+    ]
+    dynamicPage(name: "dashboardPage", title: "Web Dashboard Display Options", nextPage: "optionsPage", submitOnChange: true, uninstall: false, install: false) {
+        section(sectionHeader("Select Weather Sections for the Live Web Dashboard")) {
+            input(name: "dashboardShowAll", type: "bool",
+                  title: fmtTitle("Show ALL weather sections (Default)? Toggle OFF to choose specific sections"),
+                  defaultValue: true, required: true, submitOnChange: true)
+            if (dashboardShowAll == false) {
+                input(name: "dashboardSections", type: "enum",
+                      title: fmtTitle("Select which weather sections to display"),
+                      options: sectionOptions,
+                      defaultValue: sectionOptions.keySet().toList(),
+                      multiple: true, required: true, submitOnChange: true)
+            }
+        }
+    }
+}
+
+def renderDashboardJson() {
+    List allStationDevs = []
+    getAllChildDevices()?.findAll { it.typeName == DTHName() }?.each { allStationDevs << it }
+    getChildApps()?.each { child ->
+        child.getAllChildDevices()?.findAll { it.typeName == DTHName() }?.each { allStationDevs << it }
+    }
+
+    List<String> allSectionKeys = ["temp", "inside", "baro", "wind", "uvSolar", "rain", "lightning", "battery"]
+    List<String> enabledSections = (dashboardShowAll != false) ? allSectionKeys : ((dashboardSections instanceof List && dashboardSections) ? dashboardSections.collect { it.toString() } : [])
+
+    List<Map> stations = allStationDevs.collect { dev ->
+        [
+            label           : dev.displayName,
+            pwsName         : dev.currentValue("pwsName") ?: dev.displayName,
+            location        : dev.currentValue("location") ?: "",
+            macAddress      : dev.currentValue("macAddress") ?: "",
+            date            : dev.currentValue("date") ?: "",
+            lastSTupdate    : dev.currentValue("lastSTupdate") ?: "",
+            temperature     : dev.currentValue("temperature"),
+            tempf_display   : dev.currentValue("tempf_display"),
+            feelsLike_disp  : dev.currentValue("feelsLike_display"),
+            dewPoint_disp   : dev.currentValue("dewPoint_display"),
+            humidity        : dev.currentValue("humidity"),
+            tempinf_disp    : dev.currentValue("tempinf_display"),
+            humidityin      : dev.currentValue("humidityin"),
+            baromrelin_disp : dev.currentValue("baromrelin_display"),
+            baromabsin_disp : dev.currentValue("baromabsin_display"),
+            windspeed_disp  : dev.currentValue("windspeedmph_display"),
+            windgust_disp   : dev.currentValue("windgustmph_display"),
+            maxgust_disp    : dev.currentValue("maxdailygust_display"),
+            winddir         : dev.currentValue("windDirection"),
+            wind_cardinal   : dev.currentValue("wind_cardinal") ?: dev.currentValue("winddirection"),
+            uv              : dev.currentValue("ultravioletIndex"),
+            uv_display      : dev.currentValue("ultravioletIndexDisplay"),
+            solar_display   : dev.currentValue("solarradiation_display"),
+            eventrain_disp  : dev.currentValue("eventrainin_display"),
+            hourlyrain_disp : dev.currentValue("hourlyrainin_display"),
+            dailyrain_disp  : dev.currentValue("dailyrainin_display"),
+            weeklyrain_disp : dev.currentValue("weeklyrainin_display"),
+            monthlyrain_disp: dev.currentValue("monthlyrainin_display"),
+            totalrain_disp  : dev.currentValue("yearlyrainin_display") ?: dev.currentValue("totalrainin_display"),
+            lastRain        : dev.currentValue("lastRain"),
+            lastRainDur     : dev.currentValue("lastRainDuration"),
+            lightning_day   : dev.currentValue("lightning_day"),
+            lightning_hour  : dev.currentValue("lightning_hour"),
+            lightning_dist  : dev.currentValue("lightning_distance"),
+            battery         : dev.currentValue("battery"),
+            batt_lightning  : dev.currentValue("batt_lightning"),
+            battrain        : dev.currentValue("battrain")
+        ]
+    }
+    render(contentType: "application/json", data: JsonOutput.toJson([updated: tileLastUpdated(), sections: enabledSections, stations: stations]))
+}
+
+def renderDashboardHtml() {
+    String token = params.access_token ?: state.accessToken ?: ""
+    String dataUrl = "${getFullLocalApiServerUrl()}/data?access_token=${token}"
+    String html = """<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ambient Weather Station Dashboard</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0b1120;color:#e2e8f0;padding:14px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px}
+.top h1{font-size:18px;color:#38bdf8;font-weight:700}
+.meta{font-size:12px;color:#94a3b8}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.card{background:linear-gradient(145deg,#111827,#1e293b);border:1px solid #334155;border-radius:14px;padding:14px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.hdr{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid #334155;padding-bottom:8px;margin-bottom:10px}
+.hdr h2{font-size:16px;color:#f8fafc}
+.hdr small{color:#94a3b8;font-size:11px;display:block}
+.hero{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.temp{font-size:36px;font-weight:800;line-height:1}
+.sub{font-size:12px;color:#cbd5e1;line-height:1.5}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:8px}
+.box{background:rgba(15,23,42,.65);border:1px solid #1e293b;border-radius:10px;padding:8px;font-size:12px}
+.box h3{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#60a5fa;margin-bottom:4px}
+.kv{display:flex;justify-content:space-between;color:#cbd5e1;margin:2px 0}
+.kv b{color:#f8fafc}
+.pill{display:inline-block;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:700;color:#0f172a}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.bpill{background:#1e293b;border:1px solid #334155;border-radius:999px;padding:2px 8px;font-size:11px;color:#cbd5e1}
+.compass{display:flex;align-items:center;gap:8px}
+</style></head><body>
+<div class="top"><h1>Ambient Weather Stations</h1><div class="meta" id="upd">Loading...</div></div>
+<div class="grid" id="grid"></div>
+<script>
+function tCol(t){if(t==null)return '#94a3b8';return t<32?'#38bdf8':t<50?'#60a5fa':t<70?'#34d399':t<85?'#fbbf24':'#f87171';}
+function uvCol(u){if(u==null)return '#64748b';return u>=11?'#a855f7':u>=8?'#ef4444':u>=6?'#f97316':u>=3?'#eab308':'#22c55e';}
+function compassSvg(deg){const d=deg!=null?deg:0;return '<svg width="42" height="42" viewBox="0 0 42 42"><circle cx="21" cy="21" r="19" fill="#0f172a" stroke="#334155" stroke-width="1.5"/><text x="21" y="9" text-anchor="middle" fill="#94a3b8" font-size="7">N</text><g transform="rotate('+d+' 21 21)"><polygon points="21,6 24,22 21,19 18,22" fill="#38bdf8"/></g></svg>';}
+async function load(){
+  try{
+    const r=await fetch('${dataUrl}');const j=await r.json();
+    document.getElementById('upd').textContent='Updated: '+(j.updated||'');
+    const sec=new Set(j.sections||['temp','inside','baro','wind','uvSolar','rain','lightning','battery']);
+    const has=k=>sec.has(k);
+    document.getElementById('grid').innerHTML=(j.stations||[]).map(s=>{
+      const tc=tCol(s.temperature);const uc=uvCol(s.uv);
+      const batt=[];if(has('battery')){if(s.battery!=null)batt.push('Station: '+s.battery+'%');if(s.battrain!=null)batt.push('Rain: '+s.battrain+'%');if(s.batt_lightning!=null)batt.push('Lightning: '+s.batt_lightning+'%');}
+      const heroLeft=has('temp')?'<div><div class="temp" style="color:'+tc+'">'+(s.tempf_display||s.tempinf_disp||'--')+'</div><div class="sub">Feels: <b>'+(s.feelsLike_disp||'--')+'</b> • Dew: <b>'+(s.dewPoint_disp||'--')+'</b></div></div>':'';
+      const heroRightParts=[];
+      if(has('temp'))heroRightParts.push('<div>Humidity: <b>'+(s.humidity!=null?s.humidity+'%':'--')+'</b></div>');
+      if(has('baro'))heroRightParts.push('<div>Baro: <b>'+(s.baromrelin_disp||'--')+'</b></div>');
+      if(has('inside')&&s.tempinf_disp)heroRightParts.push('<div>Inside: <b>'+s.tempinf_disp+'</b> ('+(s.humidityin!=null?s.humidityin+'%':'--')+')</div>');
+      const hero=(heroLeft||heroRightParts.length)?'<div class="hero">'+heroLeft+'<div class="sub" style="text-align:'+(heroLeft?'right':'left')+'">'+heroRightParts.join('')+'</div></div>':'';
+      const wsTitle=(has('wind')&&has('uvSolar'))?'Wind &amp; Solar':(has('wind')?'Wind':'UV &amp; Solar');
+      const wsBox=(has('wind')||has('uvSolar'))?'<div class="box"><h3>'+wsTitle+'</h3>'+
+        (has('wind')?'<div class="compass">'+compassSvg(s.winddir)+'<div><div><b>'+(s.windspeed_disp||'--')+'</b> '+(s.wind_cardinal||'')+'</div><div style="color:#94a3b8">Gust: '+(s.windgust_disp||'--')+' • Max: '+(s.maxgust_disp||'--')+'</div></div></div>':'')+
+        (has('uvSolar')?'<div style="margin-top:'+(has('wind')?'6':'0')+'px"><span class="pill" style="background:'+uc+'">UV '+(s.uv_display||s.uv||'--')+'</span> <span style="color:#fde047;margin-left:6px">'+(s.solar_display||'')+'</span></div>':'')+
+      '</div>':'';
+      const rainBox=has('rain')?'<div class="box"><h3>Rain</h3>'+
+        '<div class="kv"><span>Daily / Hr</span><b>'+(s.dailyrain_disp||'0')+' / '+(s.hourlyrain_disp||'0')+'</b></div>'+
+        '<div class="kv"><span>Wk / Mo</span><b>'+(s.weeklyrain_disp||'0')+' / '+(s.monthlyrain_disp||'0')+'</b></div>'+
+        '<div class="kv"><span>Yearly</span><b>'+(s.totalrain_disp||'0')+'</b></div>'+
+        (s.lastRain?'<div style="color:#94a3b8;font-size:11px;margin-top:2px">Last: '+s.lastRain+'</div>':'')+
+      '</div>':'';
+      const row=(wsBox||rainBox)?'<div class="row">'+wsBox+rainBox+'</div>':'';
+      const showLight=has('lightning')&&s.lightning_day!=null;
+      const badges=(showLight||batt.length)?'<div class="badges">'+(showLight?'<span class="bpill">⚡ Today: '+s.lightning_day+' ('+(s.lightning_dist||'--')+' mi)</span>':'')+batt.map(b=>'<span class="bpill">🔋 '+b+'</span>').join('')+'</div>':'';
+      return '<div class="card"><div class="hdr"><div><h2>'+(s.pwsName||s.label)+'</h2><small>'+(s.location||'')+(s.macAddress?' • '+s.macAddress:'')+'</small></div><small>'+(s.date||'')+'</small></div>'+hero+row+badges+'</div>';
+    }).join('');
+  }catch(e){document.getElementById('upd').textContent='Error loading data';}
+}
+load();setInterval(load,60000);
+</script></body></html>"""
+    render(contentType: "text/html", data: html)
 }

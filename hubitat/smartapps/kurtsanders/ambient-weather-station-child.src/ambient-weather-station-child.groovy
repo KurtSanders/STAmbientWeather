@@ -17,9 +17,9 @@
 
 #include kurtsanders.AWSLibrary
 @Field static String PARENT_DEVICE_NAME            = "Ambient Weather Station"
-@Field static final String VERSION                 = "7.0.0"
+@Field static final String VERSION                 = "7.1.0"
 
-String appModified()            { return "Nov-23-2026" }
+String appModified()            { return "Dec-03-2026" }
 String DTHName()                { return PARENT_DEVICE_NAME }
 String DTHRemoteSensorName()    { return PARENT_DEVICE_NAME + " Remote Sensor" }
 String DTHPMSensorName()        { return "Ambient Particulate Monitor" }
@@ -602,6 +602,15 @@ void processStationData(Map stationObj, runID = "async") {
         if (okToSendEvent) {
             d.sendEvent(name: k, value: v)
         }
+    }
+
+    Map htmlTiles = buildStationHtmlTiles(infoBase, lastData, unitSettings, [
+        solarUnits  : solarRadiationTileDisplayUnits ?: "W/m²",
+        solarDisplay: d.currentValue("solarradiation_display"),
+        lastRainStr : lastData.lastRain ? convertToCurrentTimeZone(lastData.lastRain.toString()) : null
+    ])
+    htmlTiles.each { tileName, tileHtml ->
+        d.sendEvent(name: tileName, value: tileHtml)
     }
 
     notifyEvents(stationObj, lastData)
