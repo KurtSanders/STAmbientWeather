@@ -21,7 +21,7 @@ import groovy.transform.Field
 #include kurtsanders.AWSLibrary
 
 @Field static String PARENT_DEVICE_NAME            = "Ambient Weather Station Remote Sensor"
-@Field static final String VERSION                 = "6.4.0"
+@Field static final String VERSION                 = "6.5.0"
 
 metadata {
     definition (name: PARENT_DEVICE_NAME,
@@ -79,4 +79,12 @@ def installed() {
 }
 def updated() {
     checkLogLevel()
+}
+
+preferences {
+    input name: "logLevel", type: "enum", title: fmtTitle("Logging Level"),
+        description: fmtDesc("Logs selected level and above"), defaultValue: 0, options: LOG_LEVELS
+    input name: "logLevelTime", type: "enum", title: fmtTitle("Logging Level Time"),
+        description: fmtDesc("Time to enable Debug/Trace logging"), defaultValue: 0, options: LOG_TIMES
+    input name: "helpInfo", type: "hidden", title: fmtHelpInfo("Community Link")
 }
