@@ -485,7 +485,7 @@ void processStationData(Map stationObj, runID = "async") {
         switch (k) {
             case 'dateutc': okToSendEvent = false; break
             case 'date': v = serverDate; break
-            case 'battin': k = 'battery'; d.sendEvent(name: k, value: v.toInteger() * 100, units: '%', displayed: false); break
+            case 'battin': k = 'battery'; d.sendEvent(name: k, value: v.toInteger() * 100, units: '%', displayed: false); okToSendEvent = false; break
             case 'battout': k = 'battery'; v = v.toInteger() * 100; break
             case 'battrain':
                 v = (showBattery != null && !showBattery) ? 100 : (v.toString().toInteger() * 100)

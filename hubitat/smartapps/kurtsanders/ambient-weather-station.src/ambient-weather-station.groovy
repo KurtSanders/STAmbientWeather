@@ -948,6 +948,7 @@ void processStation(Map stationObj, runID = "async") {
             case 'battin':
                 k = 'battery'
                 d.sendEvent(name: k, value: v.toInteger() * 100, units: '%', displayed: false)
+                okToSendEvent = false
                 break
             case 'battout':
                 k = 'battery'
