@@ -317,6 +317,13 @@ def updated() {
     logInfo "Child updated()"
     cleanAppLabel()
     initialize()
+    String dataKeySig = "${keepDataKeysAllOption != false}:${(keepDataKeys instanceof List) ? keepDataKeys.sort().join(',') : ''}:${parent?.settings?.emitLegacyAliases == true}"
+    Boolean keysChanged = (state.lastDataKeySig != null && state.lastDataKeySig != dataKeySig)
+    state.lastDataKeySig = dataKeySig
+    state.remove("lastDateUtc")
+    if (keysChanged) {
+        getAllChildDevices().each { it.deleteDeviceData() }
+    }
     parent?.refresh()
 }
 
@@ -414,205 +421,38 @@ void processStationData(Map stationObj, runID = "async") {
     Map rawLastData = (stationObj.lastData instanceof Map) ? stationObj.lastData : [:]
     if (!rawLastData) return
 
+    Long currUtc = (rawLastData.dateutc != null) ? (rawLastData.dateutc as Long) : null
+    if (currUtc && state.lastDateUtc == currUtc && d.currentValue("lastSTupdate") != null) {
+        logInfo "Skipping unchanged station '${stationObj.info?.name ?: weatherStationMac}' (dateutc=${currUtc})"
+        return
+    }
+
     Map unitSettings = [
         tempUnits   : state.tempUnitsDisplay ?: "°F",
         windUnits   : state.windUnitsDisplay ?: "mph",
         measureUnits: state.measureUnitsDisplay ?: "in",
         baroUnits   : state.baroUnitsDisplay ?: "inHg"
     ]
-    Boolean keepAll = (keepDataKeysAllOption != false)
-    Map filtered = filterStationLastData(rawLastData, keepAll, (keepDataKeys instanceof List) ? keepDataKeys : [])
-    Map lastData = convertStationLastData(filtered, unitSettings)
-
-    String serverDate = convertToCurrentTimeZone(rawLastData.date?.toString())
-    String updatedStr = tileLastUpdated()
-
-    if (lastData.containsKey('lastRain')) {
-        try {
-            Date dateRain = Date.parse("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", lastData.lastRain.toString())
-            use(TimeCategory) {
-                def m = ((new Date() - dateRain) =~ /(.+)\b,/)
-                if (m.find()) {
-                    d.sendEvent(name: "lastRainDuration", value: m[0][1], displayed: false)
-                }
-            }
-        } catch (ignored) {}
+    Map remotes = [:]
+    for (int i = 0; i <= MaxNumRemoteSensors(); i++) {
+        def rDev = getChildDevice(getRemoteSensorDNI(weatherStationMac, i))
+        if (rDev) remotes[i] = rDev
     }
-
-    d.sendEvent(name: "scheduleFreqMin", value: parent?.schedulerFreq ?: 15, descriptionText: "AWS Polling Interval")
-    d.sendEvent(name: "lastSTupdate", value: updatedStr)
-    d.sendEvent(name: "macAddress", value: weatherStationMac)
-
-    Map infoBase = (stationObj.info instanceof Map) ? stationObj.info : [:]
-    d.sendEvent(name: 'pwsName',   value: infoBase?.name)
-    d.sendEvent(name: 'location',  value: infoBase?.location ?: infoBase?.coords?.location)
-    d.sendEvent(name: 'lat',       value: infoBase?.coords?.coords?.lat)
-    d.sendEvent(name: 'lon',       value: infoBase?.coords?.coords?.lon)
-    d.sendEvent(name: 'address',   value: infoBase?.coords?.address)
-    d.sendEvent(name: 'elevation', value: infoBase?.coords?.elevation)
-
-    lastData.each { k, v ->
-        if (v == null) return
-        switch (k) {
-            case ~/.*rain.*/:
-                d.sendEvent(name: "${k}_display", value: "${v} ${unitSettings.measureUnits}")
-                break
-            case ~/^barom.*/:
-                d.sendEvent(name: "${k}_display", value: "${v} ${unitSettings.baroUnits}")
-                break
-            case ~/^tempi?n?f$|^dewPoint$|^feelsLikein$|^feelsLike$/:
-                d.sendEvent(name: "${k}_display", value: "${v}${unitSettings.tempUnits}")
-                break
-            case ~/^winddir.*/:
-                d.sendEvent(name: "${k}_display", value: "${v}º")
-                break
-            case ~/^wind.*|^maxdailygust$/:
-                d.sendEvent(name: "${k}_display", value: "${v} ${unitSettings.windUnits}")
-                break
-            case ~/^humidity($|1|in)/:
-                d.sendEvent(name: "${k}_display", value: "${v}%")
-                break
-            case ~/^batt.*/:
-                if (showBattery != null && !showBattery) {
-                    v = 1
-                    lastData[k] = 1
-                }
-                break
-        }
-
-        Boolean okToSendEvent = true
-        def remoteSensorDev = null
-        switch (k) {
-            case 'dateutc': okToSendEvent = false; break
-            case 'date': v = serverDate; break
-            case 'battin': k = 'battery'; d.sendEvent(name: k, value: v.toInteger() * 100, units: '%', displayed: false); okToSendEvent = false; break
-            case 'battout': k = 'battery'; v = v.toInteger() * 100; break
-            case 'battrain':
-                v = (showBattery != null && !showBattery) ? 100 : (v.toString().toInteger() * 100)
-                d.sendEvent(name: k, value: v, units: '%', displayed: false)
-                okToSendEvent = false
-                break
-            case 'batt_lightning':
-                v = (showBattery != null && !showBattery) ? 100 : ((v.toInteger() == 0) ? 100 : 0)
-                d.sendEvent(name: k, value: v, units: '%', displayed: false)
-                okToSendEvent = false
-                break
-            case ~/^batt[0-9].*/: okToSendEvent = false; break
-            case 'lastRain': v = convertToCurrentTimeZone(v.toString()); break
-            case 'lightning_time': v = new Date(v as Long).toString(); break
-            case 'tempf': k = 'temperature'; break
-            case 'dewPointin':
-            case 'dewPoint':
-                d.sendEvent(name: k, value: v, units: unitSettings.tempUnits, displayed: false)
-                d.sendEvent(name: k.toLowerCase(), value: v, units: unitSettings.tempUnits, displayed: false)
-                okToSendEvent = false
-                break
-            case 'uv':
-                String uviRange
-                switch (v) {
-                    case { it < 3 }:  uviRange = "Low (${v})"; break
-                    case { it < 6 }:  uviRange = "Medium (${v})"; break
-                    case { it < 8 }:  uviRange = "High (${v})"; break
-                    case { it < 11 }: uviRange = "Very High (${v})"; break
-                    default:          uviRange = "Extreme (${v})"; break
-                }
-                d.sendEvent(name: 'ultravioletIndexDisplay', value: uviRange)
-                k = 'ultravioletIndex'
-                break
-            case 'windspeedmph':
-                d.sendEvent(name: "wind", value: v, displayed: false)
-                d.sendEvent(name: "windSpeed", value: v, displayed: false)
-                break
-            case 'winddir':
-                String windDirLong = degToCompass(lastData?.winddir, true)
-                d.sendEvent(name: 'winddirection', value: windDirLong, displayed: false)
-                d.sendEvent(name: 'wind_cardinal', value: degToCompass(lastData?.winddir, false), displayed: false)
-                d.sendEvent(name: 'winddir2', value: "${windDirLong} (${lastData.winddir}º)")
-                d.sendEvent(name: 'windVector', value: lastData?.winddir, displayed: false)
-                d.sendEvent(name: 'windDirection', value: lastData?.winddir, displayed: false)
-                break
-            case 'yearlyrainin': k = 'totalrainin'; break
-            case 'solarradiation':
-                Float sr = v.toFloat()
-                if (solarRadiationTileDisplayUnits == 'lux') sr = wm2lux(sr)
-                else if (solarRadiationTileDisplayUnits == 'fc') sr = wm2fc(sr)
-                String srUnits = solarRadiationTileDisplayUnits ?: 'W/m²'
-                d.sendEvent(name: k, value: sr, units: srUnits)
-                d.sendEvent(name: 'solarradiation_display', value: "${String.format('%,.0f', sr)} ${srUnits}", units: srUnits)
-                v = sr
-                k = 'illuminance'
-                break
-            case 'tempinf':
-                remoteSensorDev = getChildDevice(getRemoteSensorDNI(weatherStationMac, 0))
-                if (remoteSensorDev) {
-                    remoteSensorDev.sendEvent(name: "temperature", value: v, units: unitSettings.tempUnits)
-                    remoteSensorDev.sendEvent(name: "date", value: serverDate, displayed: false)
-                    remoteSensorDev.sendEvent(name: "lastSTupdate", value: updatedStr, displayed: false)
-                    def consoleBatt = lastData.containsKey('battout') ? lastData.battout : (lastData.containsKey('battin') ? lastData.battin : null)
-                    if (consoleBatt != null) {
-                        remoteSensorDev.sendEvent(name: "battery", value: consoleBatt.toInteger() * 100, units: "%", displayed: false)
-                    }
-                }
-                break
-            case 'humidityin':
-                remoteSensorDev = getChildDevice(getRemoteSensorDNI(weatherStationMac, 0))
-                if (remoteSensorDev) {
-                    remoteSensorDev.sendEvent(name: "humidity", value: v, units: "%", displayed: false)
-                    remoteSensorDev.sendEvent(name: "humidity_display", value: "${v}%")
-                }
-                break
-            case ~/^temp[0-9][0-9]?f$|^soiltemp[0-9][0-9]?$/:
-                Integer idx = k.findAll(/\d+/)[0].toInteger()
-                remoteSensorDev = getChildDevice(getRemoteSensorDNI(weatherStationMac, idx))
-                if (remoteSensorDev) {
-                    remoteSensorDev.sendEvent(name: "temperature", value: v, units: unitSettings.tempUnits)
-                    remoteSensorDev.sendEvent(name: "lastSTupdate", value: updatedStr, displayed: false)
-                    remoteSensorDev.sendEvent(name: "date", value: serverDate, displayed: false)
-                    String battKey = "batt${idx}"
-                    if (lastData.containsKey(battKey)) {
-                        remoteSensorDev.sendEvent(name: "battery", value: lastData[battKey].toInteger() * 100, units: "%", displayed: false)
-                    }
-                }
-                okToSendEvent = false
-                break
-            case ~/^humidity[0-9][0-9]?$|^soilhum[0-9][0-9]?$/:
-                Integer idx = k.findAll(/\d+/)[0].toInteger()
-                remoteSensorDev = getChildDevice(getRemoteSensorDNI(weatherStationMac, idx))
-                if (remoteSensorDev) {
-                    remoteSensorDev.sendEvent(name: "humidity", value: v, units: "%", displayed: false)
-                    remoteSensorDev.sendEvent(name: "humidity_display", value: "${v}%")
-                }
-                okToSendEvent = false
-                break
-            case ~/(^pm.*)|(^co2.*)|(^aqi.*)/:
-                remoteSensorDev = getChildDevice(getPMDNI(weatherStationMac))
-                if (remoteSensorDev) {
-                    remoteSensorDev.sendEvent(name: k, value: v)
-                    remoteSensorDev.sendEvent(name: "lastSTupdate", value: updatedStr, displayed: false)
-                    remoteSensorDev.sendEvent(name: "date", value: serverDate, displayed: false)
-                    if (lastData.containsKey("batt_25")) {
-                        remoteSensorDev.sendEvent(name: "battery", value: lastData.batt_25.toInteger() * 100, units: "%", displayed: false)
-                    } else if (lastData.containsKey("batt_co2")) {
-                        remoteSensorDev.sendEvent(name: "battery", value: lastData.batt_co2.toInteger() * 100, units: "%", displayed: false)
-                    }
-                }
-                okToSendEvent = false
-                break
-        }
-        if (okToSendEvent) {
-            d.sendEvent(name: k, value: v)
-        }
-    }
-
-    Map htmlTiles = buildStationHtmlTiles(infoBase, lastData, unitSettings, [
-        solarUnits  : solarRadiationTileDisplayUnits ?: "W/m²",
-        solarDisplay: d.currentValue("solarradiation_display"),
-        lastRainStr : lastData.lastRain ? convertToCurrentTimeZone(lastData.lastRain.toString()) : null
+    Map lastData = dispatchStationEvents(stationObj, [station: d, remotes: remotes, pm: getChildDevice(getPMDNI(weatherStationMac))], unitSettings, [
+        schedulerFreq      : parent?.schedulerFreq ?: 15,
+        keepAll            : (keepDataKeysAllOption != false),
+        keepKeys           : (keepDataKeys instanceof List) ? keepDataKeys : [],
+        showBattery        : (showBattery != false),
+        emitLegacyAliases  : (parent?.settings?.emitLegacyAliases == true),
+        solarUnits         : solarRadiationTileDisplayUnits ?: "W/m²",
+        solarDecimalFormat : solarRadiationDecimalFormat,
+        enableWeatherTile  : (parent?.settings?.enableWeatherTile != false),
+        enableWindSolarTile: (parent?.settings?.enableWindSolarTile != false),
+        enableRainTile     : (parent?.settings?.enableRainTile != false),
+        enableComboTile    : (parent?.settings?.enableComboTile != false),
+        comboOrientation   : parent?.settings?.comboTileOrientation ?: "horizontal"
     ])
-    htmlTiles.each { tileName, tileHtml ->
-        d.sendEvent(name: tileName, value: tileHtml)
-    }
-
+    if (currUtc) state.lastDateUtc = currUtc
     notifyEvents(stationObj, lastData)
     updateMyLabel('updated')
 }

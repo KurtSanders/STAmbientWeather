@@ -11,20 +11,20 @@ library (
     name: "AWSLibrary",
     namespace: "kurtsanders",
     documentationLink: "https://github.com/KurtSanders/STAmbientWeather/blob/master/README.md",
-    version: "1.4.0",
+    version: "1.4.1",
     disclaimer: "This library is only for use with SanderSoft Apps and Drivers."
 )
 
 import groovy.json.*
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
-import groovy.time.TimeCategory
 import groovy.transform.Field
 import hubitat.helper.RMUtils
 import java.text.DecimalFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.TimeZone
+import java.util.regex.Pattern
 
 @Field static String AUTHOR_NAME                   = "Kurt Sanders"
 @Field static String NAMESPACE                     = "kurtsanders"
@@ -36,9 +36,16 @@ import java.util.TimeZone
 
 @Field static final Integer MAX_REMOTE_SENSORS     = 8
 @Field static final List   DATE_KEYS_TO_KEEP       = ["date", "tz", "dateutc"]
+@Field static final Pattern PAT_REMOTE_IDX         = ~/^(?:temp|soiltemp)(\d{1,2})f?$/
+@Field static final Pattern PAT_HUM_IDX            = ~/^(?:humidity|soilhum)(\d{1,2})$/
+@Field static final Pattern PAT_DEW_IDX            = ~/^dewPoint(\d+)$/
+@Field static final Pattern PAT_FEEL_IDX           = ~/^feelsLike(\d+)$/
+@Field static final Pattern PAT_FEELIN_IDX         = ~/^feelsLikein(\d+)$/
+@Field static final Pattern PAT_PM_NUM             = ~/^pm\d\d.*/
+@Field static final Pattern PAT_BATT_IDX           = ~/^batt\d.*/
 
 def setLibraryVersion() {
-    state.libraryVersion = "1.4.0"
+    state.libraryVersion = "1.4.1"
 }
 
 def uninstalled() {
@@ -59,7 +66,7 @@ Float wm2lux(value) { return (value.toFloat() * 126.7f) }
 Float wm2fc(value)  { return (wm2lux(value.toFloat()) * 0.0929f) }
 
 String tileLastUpdated() {
-    return new Date().format('EEE MMM dd, hh:mm:ss a', location.timeZone)
+    return new Date().format('EEE MMM d, h:mm a', location.timeZone)
 }
 
 Integer countStationRemoteSensors(Map lastData) {
@@ -84,63 +91,51 @@ Map filterStationLastData(Map lastData, Boolean keepAll, List keepKeys = []) {
 
 Map convertStationLastData(Map lastData, Map unitSettings) {
     if (!lastData) return [:]
-    Map converted = new LinkedHashMap(lastData)
     String tUnits = unitSettings?.tempUnits ?: "°F"
     String wUnits = unitSettings?.windUnits ?: "mph"
     String mUnits = unitSettings?.measureUnits ?: "in"
     String bUnits = unitSettings?.baroUnits ?: "inHg"
-
+    if (tUnits == "°F" && wUnits == "mph" && mUnits == "in" && bUnits == "inHg") {
+        return new LinkedHashMap(lastData)
+    }
+    Map converted = new LinkedHashMap(lastData)
     lastData.each { k, v ->
         if (v == null) return
         def tempVar = null
-        switch (k) {
-            case ~/^temp.*/:
-            case ~/^feelsLike.*/:
-            case ~/^dewPoint.*/:
-                if (tUnits == '°C') {
-                    tempVar = String.format("%.01f", (v.toFloat() - 32.0f) * 5.0f / 9.0f)
-                }
-                break
-            case ~/.*rain.*/:
-                try {
-                    if (mUnits == 'cm') {
-                        tempVar = String.format("%.02f", v.toFloat() * 2.54f)
-                    } else if (mUnits == 'mm') {
-                        tempVar = String.format("%.02f", v.toFloat() * 25.4f)
-                    }
-                } catch (Exception ex) {
-                    tempVar = "0"
-                }
-                break
-            case ~/^winddir.*/:
-                break
-            case ~/^wind.*/:
-            case 'maxdailygust':
-                if (wUnits == 'kph') {
-                    tempVar = String.format("%.02f", v.toFloat() * 1.609344f)
-                } else if (wUnits == 'fps') {
-                    tempVar = String.format("%.02f", v.toFloat() * 2.0f / 3.0f)
-                } else if (wUnits == 'mps') {
-                    tempVar = String.format("%.02f", v.toFloat() * 0.44704f)
-                } else if (wUnits == 'knotts') {
-                    tempVar = String.format("%.02f", v.toFloat() * 0.86898f)
-                }
-                break
-            case ~/^barom.*/:
-                if (bUnits == 'mmHg') {
-                    tempVar = String.format("%.02f", v.toFloat() * 25.4f)
-                } else if (bUnits == 'hPa') {
-                    tempVar = String.format("%.02f", v.toFloat() * 33.86389f)
-                }
-                break
-            default:
-                break
+        if (tUnits == '°C' && (k.startsWith("temp") || k.startsWith("feelsLike") || k.startsWith("dewPoint"))) {
+            tempVar = String.format("%.01f", (v.toFloat() - 32.0f) * 5.0f / 9.0f)
+        } else if (mUnits != 'in' && k.contains("rain")) {
+            try {
+                if (mUnits == 'cm') tempVar = String.format("%.02f", v.toFloat() * 2.54f)
+                else if (mUnits == 'mm') tempVar = String.format("%.02f", v.toFloat() * 25.4f)
+            } catch (Exception ex) { tempVar = "0" }
+        } else if (wUnits != 'mph' && !k.startsWith("winddir") && (k.startsWith("wind") || k == 'maxdailygust')) {
+            if (wUnits == 'kph') tempVar = String.format("%.02f", v.toFloat() * 1.609344f)
+            else if (wUnits == 'fps') tempVar = String.format("%.02f", v.toFloat() * 2.0f / 3.0f)
+            else if (wUnits == 'mps') tempVar = String.format("%.02f", v.toFloat() * 0.44704f)
+            else if (wUnits == 'knotts') tempVar = String.format("%.02f", v.toFloat() * 0.86898f)
+        } else if (bUnits != 'inHg' && k.startsWith("barom")) {
+            if (bUnits == 'mmHg') tempVar = String.format("%.02f", v.toFloat() * 25.4f)
+            else if (bUnits == 'hPa') tempVar = String.format("%.02f", v.toFloat() * 33.86389f)
         }
         if (tempVar != null) {
             converted[k] = tempVar.toFloat()
         }
     }
     return converted
+}
+
+String formatElapsedDuration(Date startDate) {
+    if (!startDate) return null
+    long diffSec = Math.max(0L, ((now() - startDate.time) / 1000L) as long)
+    long days = diffSec / 86400L
+    long hrs = (diffSec % 86400L) / 3600L
+    long mins = (diffSec % 3600L) / 60L
+    List<String> parts = []
+    if (days > 0) parts << "${days} ${days == 1L ? 'day' : 'days'}"
+    if (hrs > 0) parts << "${hrs} ${hrs == 1L ? 'hour' : 'hours'}"
+    if (mins > 0 || parts.isEmpty()) parts << "${mins} ${mins == 1L ? 'minute' : 'minutes'}"
+    return parts.join(", ")
 }
 
 String degToCompass(num, Boolean longTitles = true) {
@@ -444,9 +439,313 @@ Map<String, String> buildStationHtmlTiles(Map infoBase, Map lastData, Map unitSe
     }
     rHtml += "</div>"
 
-    return [
-        weatherTile  : wHtml.take(1020),
-        windSolarTile: wsHtml.take(1020),
-        rainTile     : rHtml.take(1020)
-    ]
+    Map<String, String> tiles = [:]
+    if (extra.enableWeatherTile != false) tiles.weatherTile = wHtml.take(1020)
+    if (extra.enableWindSolarTile != false) tiles.windSolarTile = wsHtml.take(1020)
+    if (extra.enableRainTile != false) tiles.rainTile = rHtml.take(1020)
+    if (extra.enableComboTile != false) {
+        Boolean isVert = (extra.comboOrientation == "vertical")
+        String dirCss = isVert ? "flex-direction:column;gap:5px" : "flex-direction:row;gap:8px;align-items:stretch"
+        String divStyle = isVert ? "border-top:1px solid #1e293b;padding-top:4px" : "flex:1;border-left:1px solid #1e293b;padding-left:6px"
+        String c1 = "<div style='flex:1'>" +
+            "<div style='color:#93c5fd;font-weight:700'>${stationName}</div>" +
+            "<div style='font-size:18px;font-weight:700;color:${tCol}'>${mainTemp != null ? mainTemp + tU : '--'} <span style='font-size:11px;color:#cbd5e1'>${mainHum != null ? mainHum + '%' : ''}</span></div>" +
+            "<div>Feel:<b>${mainFeel != null ? mainFeel + tU : '--'}</b> Dew:<b>${mainDew != null ? mainDew + tU : '--'}</b></div>" +
+            "<div style='color:#94a3b8'>Baro:<b>${lastData.baromrelin != null ? lastData.baromrelin + ' ' + bU : '--'}</b>" +
+            (lastData.tempf != null && lastData.tempinf != null ? " In:<b>${lastData.tempinf}${tU}</b>" : "") + "</div></div>"
+        String c2 = "<div style='${divStyle}'>" +
+            "<div style='color:#38bdf8;font-weight:700'>Wind &amp; Solar</div>" +
+            "<div><b>${lastData.windspeedmph != null ? lastData.windspeedmph + ' ' + wU : '--'}</b> <span style='color:#94a3b8'>${dirTxt}</span></div>" +
+            "<div>Gust:<b>${lastData.windgustmph != null ? lastData.windgustmph + ' ' + wU : '--'}</b> Max:<b>${lastData.maxdailygust != null ? lastData.maxdailygust + ' ' + wU : '--'}</b></div>" +
+            "<div><span style='background:${uvCol};color:#0f172a;font-weight:700;padding:0 4px;border-radius:3px'>UV ${uvVal != null ? uvVal : '--'}</span> <span style='color:#fde047'>${srTxt}</span></div></div>"
+        String c3 = "<div style='${divStyle}'>" +
+            "<div style='color:#60a5fa;font-weight:700'>Rain</div>" +
+            "<div>D:<b>${lastData.dailyrainin != null ? lastData.dailyrainin : 0}</b> H:<b>${lastData.hourlyrainin != null ? lastData.hourlyrainin : 0}${mU}</b></div>" +
+            "<div>W:<b>${lastData.weeklyrainin != null ? lastData.weeklyrainin : 0}</b> Y:<b>${totRain != null ? totRain : 0}${mU}</b></div>" +
+            (lastData.containsKey("lightning_day") ? "<div style='color:#fcd34d'>⚡${lastData.lightning_day} (${lastData.lightning_distance ?: '--'}mi)</div>" : (extra?.lastRainStr ? "<div style='color:#94a3b8'>${extra.lastRainStr}</div>" : "")) +
+            "</div>"
+        String combo = "<div style='font-family:sans-serif;background:#0f172a;color:#f1f5f9;border-radius:8px;padding:6px;font-size:10px;line-height:1.3;text-align:left;display:flex;${dirCss}'>${c1}${c2}${c3}</div>"
+        tiles.comboTile = combo.take(1020)
+    }
+    return tiles
+}
+
+Map dispatchStationEvents(Map stationObj, Map devices, Map unitSettings, Map opts) {
+    def d = devices?.station
+    if (!d) return [:]
+    Map rawLastData = (stationObj.lastData instanceof Map) ? stationObj.lastData : [:]
+    if (!rawLastData) return [:]
+
+    Boolean keepAll = (opts?.keepAll != false)
+    List keepKeys = (opts?.keepKeys instanceof List) ? opts.keepKeys : []
+    Map filtered = filterStationLastData(rawLastData, keepAll, keepKeys)
+    Map lastData = convertStationLastData(filtered, unitSettings)
+
+    String tU = unitSettings?.tempUnits ?: "°F"
+    String wU = unitSettings?.windUnits ?: "mph"
+    String mU = unitSettings?.measureUnits ?: "in"
+    String bU = unitSettings?.baroUnits ?: "inHg"
+    String srUnits = opts?.solarUnits ?: "W/m²"
+    Integer srDec = (opts?.solarDecimalFormat != null) ? (opts.solarDecimalFormat as Integer) : null
+    Boolean showBatt = (opts?.showBattery != false)
+    Boolean legacyAliases = (opts?.emitLegacyAliases == true)
+    Map remotes = devices?.remotes ?: [:]
+    def pmDev = devices?.pm
+
+    String serverDate = convertToCurrentTimeZone(rawLastData.date?.toString())
+    String updatedStr = tileLastUpdated()
+    String lastRainDisplayStr = null
+
+    if (lastData.containsKey('lastRain')) {
+        try {
+            Date dateRain = Date.parse("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", lastData.lastRain.toString())
+            String dur = formatElapsedDuration(dateRain)
+            if (dur) d.sendEvent(name: "lastRainDuration", value: dur, displayed: false)
+        } catch (ignored) {}
+    }
+
+    d.sendEvent(name: "scheduleFreqMin", value: opts?.schedulerFreq ?: 15, descriptionText: "AWS Polling Interval")
+    d.sendEvent(name: "lastSTupdate", value: updatedStr)
+    d.sendEvent(name: "macAddress", value: stationObj.macAddress)
+
+    if (!lastData.containsKey('tempf') && lastData.containsKey('temp1f')) {
+        d.sendEvent(name: "temperature", value: lastData.temp1f, units: tU)
+    }
+    if (!lastData.containsKey('tempf') && lastData.containsKey('humidity1')) {
+        d.sendEvent(name: "humidity", value: lastData.humidity1, units: "%", displayed: false)
+        d.sendEvent(name: "humidity_display", value: "${lastData.humidity1}%")
+    }
+    if (!lastData.containsKey('tempinf') && lastData.containsKey('temp1f')) {
+        d.sendEvent(name: "tempinf", value: lastData.temp1f, units: tU, displayed: false)
+        d.sendEvent(name: "tempinf_display", value: "${lastData.temp1f}${tU}")
+    }
+    if (!lastData.containsKey('humidityin') && lastData.containsKey('humidity1')) {
+        d.sendEvent(name: "humidityin", value: lastData.humidity1, units: "%", displayed: false)
+        d.sendEvent(name: "humidityin_display", value: "${lastData.humidity1}%")
+    }
+
+    Map infoBase = (stationObj.info instanceof Map) ? stationObj.info : [:]
+    d.sendEvent(name: 'pwsName',   value: infoBase?.name)
+    d.sendEvent(name: 'location',  value: infoBase?.location ?: infoBase?.coords?.location)
+    d.sendEvent(name: 'lat',       value: infoBase?.coords?.coords?.lat)
+    d.sendEvent(name: 'lon',       value: infoBase?.coords?.coords?.lon)
+    d.sendEvent(name: 'address',   value: infoBase?.coords?.address)
+    d.sendEvent(name: 'elevation', value: infoBase?.coords?.elevation)
+
+    String solarDispVal = null
+    lastData.each { k, v ->
+        if (v == null) return
+        if (k.contains("rain")) {
+            d.sendEvent(name: "${k}_display", value: "${v} ${mU}")
+        } else if (k.startsWith("barom")) {
+            d.sendEvent(name: "${k}_display", value: "${v} ${bU}")
+        } else if (k == 'tempf' || k == 'tempinf' || k == 'dewPoint' || k == 'feelsLikein' || k == 'feelsLike') {
+            d.sendEvent(name: "${k}_display", value: "${v}${tU}")
+        } else if (k.startsWith("winddir")) {
+            d.sendEvent(name: "${k}_display", value: "${v}º")
+        } else if (k.startsWith("wind") || k == 'maxdailygust') {
+            d.sendEvent(name: "${k}_display", value: "${v} ${wU}")
+        } else if (k == 'humidity' || k == 'humidity1' || k == 'humidityin') {
+            d.sendEvent(name: "${k}_display", value: "${v}%")
+        } else if (k.startsWith("batt") && !showBatt) {
+            v = 1
+            lastData[k] = 1
+        }
+
+        Boolean okToSendEvent = true
+        def remoteSensorDev = null
+        if (k == 'dateutc') {
+            okToSendEvent = false
+        } else if (k == 'date') {
+            v = serverDate
+        } else if (k == 'battin') {
+            d.sendEvent(name: 'battery', value: v.toInteger() * 100, units: '%', displayed: false)
+            okToSendEvent = false
+        } else if (k == 'battout') {
+            k = 'battery'
+            v = v.toInteger() * 100
+        } else if (k == 'battrain') {
+            d.sendEvent(name: k, value: (!showBatt ? 100 : v.toString().toInteger() * 100), units: '%', displayed: false)
+            okToSendEvent = false
+        } else if (k == 'batt_lightning') {
+            d.sendEvent(name: k, value: (!showBatt ? 100 : (v.toInteger() == 0 ? 100 : 0)), units: '%', displayed: false)
+            okToSendEvent = false
+        } else if (PAT_BATT_IDX.matcher(k).matches()) {
+            okToSendEvent = false
+        } else if (k == 'lastRain') {
+            v = convertToCurrentTimeZone(v.toString())
+            lastRainDisplayStr = v
+        } else if (k == 'lightning_time') {
+            v = new Date(v as Long).toString()
+        } else if (k == 'tempf') {
+            k = 'temperature'
+        } else if (k == 'windspeedmph') {
+            if (legacyAliases) {
+                d.sendEvent(name: "wind", value: v, displayed: false)
+                d.sendEvent(name: "windSpeed", value: v, displayed: false)
+            }
+        } else if (k == 'winddir') {
+            d.sendEvent(name: 'wind_cardinal', value: degToCompass(lastData?.winddir, false), displayed: false)
+            d.sendEvent(name: 'windDirection', value: lastData?.winddir, displayed: false)
+            if (legacyAliases) {
+                String windDirLong = degToCompass(lastData?.winddir, true)
+                d.sendEvent(name: 'winddirection', value: windDirLong, displayed: false)
+                d.sendEvent(name: 'winddir2', value: "${windDirLong} (${lastData.winddir}º)")
+                d.sendEvent(name: 'windVector', value: lastData?.winddir, displayed: false)
+            }
+        } else if (k == 'uv') {
+            String uviRange
+            switch (v) {
+                case { it < 3 }:  uviRange = "Low (${v})"; break
+                case { it < 6 }:  uviRange = "Medium (${v})"; break
+                case { it < 8 }:  uviRange = "High (${v})"; break
+                case { it < 11 }: uviRange = "Very High (${v})"; break
+                default:          uviRange = "Extreme (${v})"; break
+            }
+            d.sendEvent(name: 'ultravioletIndexDisplay', value: uviRange)
+            k = 'ultravioletIndex'
+        } else if (k == 'yearlyrainin') {
+            k = 'totalrainin'
+        } else if (k == 'solarradiation') {
+            def vDisplay = null
+            Float sr = v.toFloat()
+            if (srUnits == 'lux') sr = wm2lux(sr)
+            else if (srUnits == 'fc') sr = wm2fc(sr)
+            if (srDec != null && sr > 0) {
+                sr = String.format("%.${srDec}f", sr).toFloat()
+                vDisplay = String.format("%,.${srDec}f", sr)
+            }
+            v = sr
+            solarDispVal = "${vDisplay ?: String.format('%,.0f', v)} ${srUnits}"
+            d.sendEvent(name: k, value: v, units: srUnits)
+            d.sendEvent(name: 'solarradiation_display', value: solarDispVal, units: srUnits)
+            k = 'illuminance'
+        } else if (k == 'tempinf') {
+            remoteSensorDev = remotes[0]
+            if (remoteSensorDev) {
+                remoteSensorDev.sendEvent(name: "temperature", value: v, units: tU)
+                remoteSensorDev.sendEvent(name: "date", value: serverDate, displayed: false)
+                remoteSensorDev.sendEvent(name: "lastSTupdate", value: updatedStr, displayed: false)
+                def consoleBatt = lastData.containsKey('battout') ? lastData.battout : (lastData.containsKey('battin') ? lastData.battin : null)
+                if (consoleBatt != null) {
+                    remoteSensorDev.sendEvent(name: "battery", value: consoleBatt.toInteger() * 100, displayed: false)
+                }
+            }
+        } else if (k == 'humidityin') {
+            remoteSensorDev = remotes[0]
+            if (remoteSensorDev) {
+                remoteSensorDev.sendEvent(name: "humidity", value: v, units: "%", displayed: false)
+                remoteSensorDev.sendEvent(name: "humidity_display", value: "${v}%")
+            }
+        } else if (PAT_REMOTE_IDX.matcher(k).matches()) {
+            Integer idx = (k =~ /\d+/)[0].toInteger()
+            remoteSensorDev = remotes[idx]
+            if (remoteSensorDev) {
+                remoteSensorDev.sendEvent(name: "temperature", value: v, units: tU)
+                remoteSensorDev.sendEvent(name: "lastSTupdate", value: updatedStr, displayed: false)
+                remoteSensorDev.sendEvent(name: "date", value: serverDate, displayed: false)
+                String battKey = "batt${idx}"
+                if (lastData.containsKey(battKey)) {
+                    remoteSensorDev.sendEvent(name: "battery", value: lastData[battKey].toInteger() * 100, displayed: false)
+                }
+            }
+            okToSendEvent = false
+        } else if (PAT_DEW_IDX.matcher(k).matches()) {
+            Integer idx = (k =~ /\d+/)[0].toInteger()
+            remoteSensorDev = remotes[idx]
+            if (remoteSensorDev) {
+                if (legacyAliases) remoteSensorDev.sendEvent(name: "dewpoint", value: v, units: tU)
+                remoteSensorDev.sendEvent(name: "dewPoint", value: v, units: tU)
+                remoteSensorDev.sendEvent(name: "dewPoint_display", value: "${v}${tU}", units: tU)
+            }
+            okToSendEvent = false
+        } else if (PAT_FEEL_IDX.matcher(k).matches()) {
+            Integer idx = (k =~ /\d+/)[0].toInteger()
+            remoteSensorDev = remotes[idx]
+            if (remoteSensorDev) {
+                remoteSensorDev.sendEvent(name: "feelsLike", value: v, units: tU)
+                remoteSensorDev.sendEvent(name: "feelsLike_display", value: "${v}${tU}", units: tU)
+            }
+            okToSendEvent = false
+        } else if (PAT_FEELIN_IDX.matcher(k).matches()) {
+            Integer idx = (k =~ /\d+/)[0].toInteger()
+            remoteSensorDev = remotes[idx]
+            if (remoteSensorDev) {
+                remoteSensorDev.sendEvent(name: "feelsLikein", value: v, units: tU)
+                remoteSensorDev.sendEvent(name: "feelsLikein_display", value: "${v}${tU}", units: tU)
+            }
+            okToSendEvent = false
+        } else if (PAT_HUM_IDX.matcher(k).matches()) {
+            Integer idx = (k =~ /\d+/)[0].toInteger()
+            remoteSensorDev = remotes[idx]
+            if (remoteSensorDev) {
+                remoteSensorDev.sendEvent(name: "humidity", value: v, units: "%", displayed: false)
+                remoteSensorDev.sendEvent(name: "humidity_display", value: "${v}%")
+            }
+            okToSendEvent = false
+        } else if (k.startsWith("pm") || k.startsWith("co2") || k.startsWith("aqi")) {
+            if (pmDev) {
+                String sensorUnits = ''
+                if (k.startsWith('co2')) sensorUnits = 'ppm'
+                else if (PAT_PM_NUM.matcher(k).matches()) sensorUnits = 'µg/m3'
+                else if (k.contains('temp')) sensorUnits = tU
+                else if (k.contains('humidity')) sensorUnits = '%'
+                pmDev.sendEvent(name: k, value: v, units: sensorUnits)
+                pmDev.sendEvent(name: "lastSTupdate", value: updatedStr, displayed: false)
+                pmDev.sendEvent(name: "date", value: serverDate, displayed: false)
+                if (lastData.containsKey("batt_25")) {
+                    pmDev.sendEvent(name: "battery", value: lastData.batt_25.toInteger() * 100, displayed: false)
+                } else if (lastData.containsKey("batt_co2")) {
+                    pmDev.sendEvent(name: "battery", value: lastData.batt_co2.toInteger() * 100, displayed: false)
+                }
+            }
+            okToSendEvent = false
+        }
+
+        if (okToSendEvent) {
+            if (k == 'battery' || k == 'date') {
+                d.sendEvent(name: k, value: v, displayed: false)
+            } else if (k.startsWith("temp")) {
+                d.sendEvent(name: k, value: v, units: tU, displayed: false)
+            } else if (k == 'feelsLike' || k == 'feelsLikein') {
+                d.sendEvent(name: k, value: v, units: tU)
+            } else if (k == 'dewPointin' || k == 'dewPoint') {
+                d.sendEvent(name: k, value: v, units: tU, displayed: false)
+                if (legacyAliases) d.sendEvent(name: k.toLowerCase(), value: v, units: tU, displayed: false)
+            } else if (k == 'illuminance') {
+                d.sendEvent(name: k, value: v, units: srUnits, displayed: false)
+            } else if (k.startsWith("humidity")) {
+                d.sendEvent(name: k, value: v, units: '%', displayed: false)
+            } else if (k.contains("rain")) {
+                d.sendEvent(name: k, value: v, units: mU, displayed: false)
+            } else if (k == 'winddir') {
+                d.sendEvent(name: k, value: v, units: 'º', displayed: false)
+            } else if (k.startsWith("wind") || k == 'maxdailygust') {
+                d.sendEvent(name: k, value: v, units: wU, displayed: false)
+            } else if (k.startsWith("barom")) {
+                d.sendEvent(name: k, value: v, units: bU, displayed: false)
+            } else {
+                d.sendEvent(name: k, value: v)
+            }
+        }
+    }
+
+    Map htmlTiles = buildStationHtmlTiles(infoBase, lastData, unitSettings, [
+        solarUnits         : srUnits,
+        solarDisplay       : solarDispVal,
+        lastRainStr        : lastRainDisplayStr,
+        enableWeatherTile  : (opts?.enableWeatherTile != false),
+        enableWindSolarTile: (opts?.enableWindSolarTile != false),
+        enableRainTile     : (opts?.enableRainTile != false),
+        enableComboTile    : (opts?.enableComboTile != false),
+        comboOrientation   : opts?.comboOrientation ?: "horizontal"
+    ])
+    ["weatherTile", "windSolarTile", "rainTile", "comboTile"].each { tileName ->
+        if (htmlTiles.containsKey(tileName)) {
+            d.sendEvent(name: tileName, value: htmlTiles[tileName])
+        } else if (d.currentValue(tileName) != null) {
+            d.deleteCurrentState(tileName)
+        }
+    }
+    return lastData
 }

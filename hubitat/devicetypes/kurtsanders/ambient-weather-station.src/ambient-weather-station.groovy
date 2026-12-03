@@ -122,6 +122,7 @@ metadata {
         attribute "weatherTile", "string"
         attribute "windSolarTile", "string"
         attribute "rainTile", "string"
+        attribute "comboTile", "string"
 
         // Commands
         command "refresh"
