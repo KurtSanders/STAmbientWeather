@@ -402,9 +402,10 @@ Map<String, String> buildStationHtmlTiles(Map infoBase, Map lastData, Map unitSe
     def mainFeel = lastData.feelsLike != null ? lastData.feelsLike : lastData.feelsLikein
     def mainDew  = lastData.dewPoint != null ? lastData.dewPoint : lastData.dewPointin
     String tCol = tempColorHex(mainTemp, tU)
+    String trendHtml = extra?.tempTrendHtml ?: ""
     String wHtml = "<div style='${box}'>" +
         "<div style='color:#93c5fd;font-weight:700;font-size:${sBody}px'>${stationName}</div>" +
-        "<div style='font-size:${sHero}px;font-weight:700;color:${tCol};margin:2px 0'>${mainTemp != null ? mainTemp + tU : '--'} <span style='font-size:${sBody + 1}px;color:#cbd5e1'>${mainHum != null ? mainHum + '%' : ''}</span></div>" +
+        "<div style='font-size:${sHero}px;font-weight:700;color:${tCol};margin:2px 0'>${mainTemp != null ? mainTemp + tU : '--'}${trendHtml} <span style='font-size:${sBody + 1}px;color:#cbd5e1'>${mainHum != null ? mainHum + '%' : ''}</span></div>" +
         "<div style='color:#cbd5e1'>Feels: <b>${mainFeel != null ? mainFeel + tU : '--'}</b> | Dew: <b>${mainDew != null ? mainDew + tU : '--'}</b></div>" +
         "<div style='color:#94a3b8'>Baro: <b>${lastData.baromrelin != null ? lastData.baromrelin + ' ' + bU : '--'}</b></div>"
     if (lastData.tempf != null && lastData.tempinf != null) {
@@ -456,7 +457,7 @@ Map<String, String> buildStationHtmlTiles(Map infoBase, Map lastData, Map unitSe
         String baroTxt = lastData.baromrelin != null ? "${lastData.baromrelin} ${bU}" : "--"
         String inTxt = (lastData.tempf != null && lastData.tempinf != null) ? " In:<b>${lastData.tempinf}${tU}</b>" : ""
         String rainExtra = lastData.containsKey("lightning_day") ? "<br><span style='color:#fcd34d'>⚡${lastData.lightning_day} (${lastData.lightning_distance ?: '--'}mi)</span>" : (extra?.lastRainStr ? "<br><span style='color:#94a3b8'>${extra.lastRainStr}</span>" : "")
-        String c1 = "<div style='flex:1'><b style='color:#93c5fd'>${stationName}</b><br><b style='font-size:${cHero}px;color:${tCol}'>${mainTemp != null ? mainTemp + tU : '--'}</b> ${mainHum != null ? mainHum + '%' : ''}<br>Feel:<b>${mainFeel != null ? mainFeel + tU : '--'}</b> Dew:<b>${mainDew != null ? mainDew + tU : '--'}</b><br><span style='color:#94a3b8'>Baro:<b>${baroTxt}</b>${inTxt}</span></div>"
+        String c1 = "<div style='flex:1'><b style='color:#93c5fd'>${stationName}</b><br><b style='font-size:${cHero}px;color:${tCol}'>${mainTemp != null ? mainTemp + tU : '--'}</b>${trendHtml} ${mainHum != null ? mainHum + '%' : ''}<br>Feel:<b>${mainFeel != null ? mainFeel + tU : '--'}</b> Dew:<b>${mainDew != null ? mainDew + tU : '--'}</b><br><span style='color:#94a3b8'>Baro:<b>${baroTxt}</b>${inTxt}</span></div>"
         String c2 = "<div style='flex:1;${divStyle}'><b style='color:#38bdf8'>Wind &amp; Solar</b><br><b>${lastData.windspeedmph != null ? lastData.windspeedmph + ' ' + wU : '--'}</b> ${dirTxt}<br>Gust:<b>${lastData.windgustmph != null ? lastData.windgustmph + ' ' + wU : '--'}</b> Max:<b>${lastData.maxdailygust != null ? lastData.maxdailygust + ' ' + wU : '--'}</b><br><span style='background:${uvCol};color:#000;font-weight:700;padding:0 4px;border-radius:3px'>UV ${uvVal != null ? uvVal : '--'}</span> <span style='color:#fde047'>${srTxt}</span></div>"
         String c3 = "<div style='flex:1;${divStyle}'><b style='color:#60a5fa'>Rain</b><br>D:<b>${lastData.dailyrainin != null ? lastData.dailyrainin : 0}</b> H:<b>${lastData.hourlyrainin != null ? lastData.hourlyrainin : 0}${mU}</b><br>W:<b>${lastData.weeklyrainin != null ? lastData.weeklyrainin : 0}</b> Y:<b>${totRain != null ? totRain : 0}${mU}</b>${rainExtra}</div>"
         String combo = "<div style='background:#0f172a;color:#f1f5f9;border-radius:8px;padding:${padPx}px;font:${cBody}px/1.3 sans-serif;text-align:left;display:flex;gap:${padPx}px${dirCss}'>${c1}${c2}${c3}</div>"
@@ -470,6 +471,7 @@ Map dispatchStationEvents(Map stationObj, Map devices, Map unitSettings, Map opt
     if (!d) return [:]
     Map rawLastData = (stationObj.lastData instanceof Map) ? stationObj.lastData : [:]
     if (!rawLastData) return [:]
+    def prevMainTemp = d.currentValue("temperature")
 
     Boolean keepAll = (opts?.keepAll != false)
     List keepKeys = (opts?.keepKeys instanceof List) ? opts.keepKeys : []
@@ -725,10 +727,18 @@ Map dispatchStationEvents(Map stationObj, Map devices, Map unitSettings, Map opt
         }
     }
 
+    def currMainTemp = lastData.tempf != null ? lastData.tempf : (lastData.temp1f != null ? lastData.temp1f : lastData.tempinf)
+    String tempTrendHtml = ""
+    if (prevMainTemp != null && currMainTemp != null) {
+        Float diff = currMainTemp.toFloat() - prevMainTemp.toFloat()
+        if (diff > 0.01f) tempTrendHtml = "<span style='color:#f87171'>▲</span>"
+        else if (diff < -0.01f) tempTrendHtml = "<span style='color:#38bdf8'>▼</span>"
+    }
     Map htmlTiles = buildStationHtmlTiles(infoBase, lastData, unitSettings, [
         solarUnits         : srUnits,
         solarDisplay       : solarDispVal,
         lastRainStr        : lastRainDisplayStr,
+        tempTrendHtml      : tempTrendHtml,
         enableWeatherTile  : (opts?.enableWeatherTile != false),
         enableWindSolarTile: (opts?.enableWindSolarTile != false),
         enableRainTile     : (opts?.enableRainTile != false),
