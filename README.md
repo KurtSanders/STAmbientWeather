@@ -1,6 +1,6 @@
 # Ambient Weather® Station™ (AWS) 
 *Hubitat® Integration for Ambient Weather® Stations by SanderSoft™*
-### Hubitat AWS Suite Version: 7.0.0
+### Hubitat AWS Suite Version: 7.1.0
 
 <img src="https://raw.githubusercontent.com/KurtSanders/STAmbientWeather/master/images/readme.png" width="50">[Change-log & Version Release Features](https://github.com/KurtSanders/STAmbientWeather/wiki/Features-by-Version)
 
@@ -17,6 +17,24 @@
 A custom Hubitat® SmartApp integrates weather/environmental data generated from one or more personal [Ambient Weather® stations](https://www.ambientweather.com/ambientnet.html), sensors, and accessories.  
 
 This Hubitat® application provides integration to your [AmbientWeather.net](https://ambientweather.net/) weather data via the [AmbientWeather API](https://ambientweather.docs.apiary.io/#) using a single asynchronous poll (`asynchttpGet`) across all stations on your account. The HE user can set the polling rate of their weather and sensor data from either a manual or automatic refresh cycle (1 min to 180 mins (3 hours)).
+
+### What's New in Version 7.1.0
+* **Color-Coded HTML Dashboard Tiles (`comboTile`, `weatherTile`, `windSolarTile`, `rainTile`):**
+  * Use any of these attributes in Hubitat Dashboard **Attribute** tiles—including the all-in-one **`comboTile`** (Weather, Wind & Solar, and Rain/Lightning).
+  * Configure **Horizontal (Side-by-Side)** or **Vertical (Stacked)** `comboTile` orientation, **Compact / Medium / Large** text sizes, and enable/disable individual tiles under **Options → Configure HTML Device Tile Attributes**.
+  
+  <img src="https://raw.githubusercontent.com/KurtSanders/STAmbientWeather/master/images/comboTiles.png" width="600">
+  
+  * Includes temperature trend arrows (**`▲`** rising / **`▼`** falling) compared to the previous reading.
+* **Built-In Multi-Station Web Dashboard (`/dashboard`):**
+  * OAuth-enabled local HTML/SVG dashboard with auto-refresh, wind direction compass, UV/solar badges, clickable station headers (opens the Hubitat device page), and selectable weather sections (**Options → Multi-Station Web Dashboard**).
+* **Performance & Event-Volume Optimizations:**
+  * Skips redundant processing when `dateutc` has not changed since the previous poll.
+  * Only clears device Current States on **Done** when data-key or legacy-alias settings actually change.
+  * Added **Emit legacy SmartThings/SharpTools alias attributes** toggle (default `false`) to suppress duplicate `wind`, `windSpeed`, `windVector`, `winddir2`, `winddirection`, and `dewpoint` events.
+  * Consolidated event dispatch into `AWSLibrary` (`1.4.1`), replaced `TimeCategory` with millisecond math, short-circuited Imperial unit conversion, and switched `/dashboard` JSON to a single `currentStates` read.
+* **Fixes & Driver Parity:**
+  * Fixed `battin` overwriting `battery` with `1` instead of `100%`, rounded `elevation` to an integer, fixed `Web Link` in State Variables, and added debug logging + State Variable links to the Remote Sensor driver.
 
 ### What's New in Version 7.0.0
 * **Multi-Station Support (Two Flexible Modes, One API Poll):**
@@ -82,6 +100,7 @@ flowchart TD
 |attribute|baromrelin|number|
 |attribute|batt_lightning|number|
 |attribute|city|string|
+|attribute|comboTile|string|
 |attribute|dailyrainin_display|string|
 |attribute|dailyrainin|number|
 |attribute|date|string|
@@ -114,6 +133,7 @@ flowchart TD
 |attribute|monthlyrainin_display|string|
 |attribute|monthlyrainin|number|
 |attribute|pwsName|string|
+|attribute|rainTile|string|
 |attribute|scheduleFreqMin|string|
 |attribute|solarradiation_display|string|
 |attribute|solarradiation|number|
@@ -124,6 +144,8 @@ flowchart TD
 |attribute|totalrainin|number|
 |attribute|ultravioletIndexDisplay|string|
 |attribute|version|string|
+|attribute|weatherTile|string|
+|attribute|windSolarTile|string|
 |attribute|weeklyrainin_display|string|
 |attribute|weeklyrainin|number|
 |attribute|wind_cardinal|string|
