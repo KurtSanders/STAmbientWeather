@@ -1095,7 +1095,7 @@ String htmlTilesSummary() {
 def htmlTilesPage() {
     dynamicPage(name: "htmlTilesPage", title: "HTML Device Tile Attributes", nextPage: "optionsPage", submitOnChange: true, uninstall: false, install: false) {
         section(sectionHeader("Enable / Disable HTML Tile Attributes on Station Devices")) {
-            input(name: "htmlTileSize", type: "enum", title: fmtTitle("HTML Tile Text Size"), options: ['compact': 'Compact (10-11px)', 'medium': 'Medium (12-13px)', 'large': 'Large (14-15px)'], defaultValue: 'compact', required: true, submitOnChange: true)
+            input(name: "htmlTileSize", type: "enum", title: fmtTitle("HTML Tile Text Size"), options: ['compact': 'Compact (10-11px)', 'medium': 'Medium (12-13px)', 'large': 'Large (14-15px)', 'xlarge': 'Extra Large (16-17px)'], defaultValue: 'compact', required: true, submitOnChange: true)
             input(name: "enableComboTile", type: "bool", title: fmtTitle("Generate 'comboTile' (All-in-One Weather, Wind/Solar & Rain)"), defaultValue: true, required: true, submitOnChange: true)
             if (enableComboTile != false) {
                 input(name: "comboTileOrientation", type: "enum", title: fmtTitle("comboTile Layout Orientation"), options: ['horizontal': 'Horizontal (Side-by-Side)', 'vertical': 'Vertical (Stacked)'], defaultValue: 'horizontal', required: true, submitOnChange: true)

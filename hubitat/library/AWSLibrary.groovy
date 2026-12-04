@@ -389,11 +389,11 @@ Map<String, String> buildStationHtmlTiles(Map infoBase, Map lastData, Map unitSe
     String sU = extra?.solarUnits ?: "W/m²"
     String stationName = (infoBase?.name ?: "Weather Station").toString().take(26)
     String sz = (extra?.tileSize ?: "compact").toString()
-    Integer sBody = (sz == "large") ? 15 : ((sz == "medium") ? 13 : 11)
-    Integer sHero = (sz == "large") ? 28 : ((sz == "medium") ? 25 : 22)
-    Integer cBody = (sz == "large") ? 14 : ((sz == "medium") ? 12 : 10)
-    Integer cHero = (sz == "large") ? 23 : ((sz == "medium") ? 20 : 17)
-    Integer padPx = (sz == "large") ? 10 : ((sz == "medium") ? 8 : 6)
+    Integer sBody = (sz == "xlarge") ? 17 : ((sz == "large") ? 15 : ((sz == "medium") ? 13 : 11))
+    Integer sHero = (sz == "xlarge") ? 32 : ((sz == "large") ? 28 : ((sz == "medium") ? 25 : 22))
+    Integer cBody = (sz == "xlarge") ? 16 : ((sz == "large") ? 14 : ((sz == "medium") ? 12 : 10))
+    Integer cHero = (sz == "xlarge") ? 26 : ((sz == "large") ? 23 : ((sz == "medium") ? 20 : 17))
+    Integer padPx = (sz == "xlarge") ? 12 : ((sz == "large") ? 10 : ((sz == "medium") ? 8 : 6))
     String box = "font-family:sans-serif;background:#0f172a;color:#f1f5f9;border-radius:8px;padding:${padPx}px ${padPx + 2}px;font-size:${sBody}px;line-height:1.35;text-align:left;"
 
     // 1. weatherTile

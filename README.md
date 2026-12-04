@@ -21,7 +21,7 @@ This Hubitat® application provides integration to your [AmbientWeather.net](htt
 ### What's New in Version 7.1.0
 * **Color-Coded HTML Dashboard Tiles (`comboTile`, `weatherTile`, `windSolarTile`, `rainTile`):**
   * Use any of these attributes in Hubitat Dashboard **Attribute** tiles—including the all-in-one **`comboTile`** (Weather, Wind & Solar, and Rain/Lightning).
-  * Configure **Horizontal (Side-by-Side)** or **Vertical (Stacked)** `comboTile` orientation, **Compact / Medium / Large** text sizes, and enable/disable individual tiles under **Options → Configure HTML Device Tile Attributes**.
+  * Configure **Horizontal (Side-by-Side)** or **Vertical (Stacked)** `comboTile` orientation, **Compact / Medium / Large / Extra Large** text sizes, and enable/disable individual tiles under **Options → Configure HTML Device Tile Attributes**.
   
   <img src="https://raw.githubusercontent.com/KurtSanders/STAmbientWeather/master/images/comboTiles.png" width="600">
   
