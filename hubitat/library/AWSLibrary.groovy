@@ -11,7 +11,7 @@ library (
     name: "AWSLibrary",
     namespace: "kurtsanders",
     documentationLink: "https://github.com/KurtSanders/STAmbientWeather/blob/master/README.md",
-    version: "1.4.1",
+    version: "1.4.2",
     disclaimer: "This library is only for use with SanderSoft Apps and Drivers."
 )
 
@@ -45,7 +45,7 @@ import java.util.regex.Pattern
 @Field static final Pattern PAT_BATT_IDX           = ~/^batt\d.*/
 
 def setLibraryVersion() {
-    state.libraryVersion = "1.4.1"
+    state.libraryVersion = "1.4.2"
 }
 
 def uninstalled() {
@@ -71,7 +71,7 @@ String tileLastUpdated() {
 
 Integer countStationRemoteSensors(Map lastData) {
     if (!lastData) return 0
-    return lastData.keySet().count { it.matches('^temp[0-9][0-9]?f|^soiltemp[0-9]?[0-9]?|^soilhum[0-9]?[0-9]?') }
+    return lastData.keySet().count { it.matches('^temp[1-9][0-9]?f|^soiltemp[1-9][0-9]?|^soilhum[1-9][0-9]?') }
 }
 
 Integer countStationParticulateMonitors(Map lastData) {
@@ -679,6 +679,16 @@ Map dispatchStationEvents(Map stationObj, Map devices, Map unitSettings, Map opt
             if (remoteSensorDev) {
                 remoteSensorDev.sendEvent(name: "humidity", value: v, units: "%", displayed: false)
                 remoteSensorDev.sendEvent(name: "humidity_display", value: "${v}%")
+                if (k.startsWith("soilhum")) {
+                    remoteSensorDev.sendEvent(name: "lastSTupdate", value: updatedStr, displayed: false)
+                    remoteSensorDev.sendEvent(name: "date", value: serverDate, displayed: false)
+                    String smBattKey = "battsm${idx}"
+                    String battKey = "batt${idx}"
+                    def smBatt = lastData.containsKey(smBattKey) ? lastData[smBattKey] : (lastData.containsKey(battKey) ? lastData[battKey] : null)
+                    if (smBatt != null) {
+                        remoteSensorDev.sendEvent(name: "battery", value: smBatt.toInteger() * 100, displayed: false)
+                    }
+                }
             }
             okToSendEvent = false
         } else if (k.startsWith("pm") || k.startsWith("co2") || k.startsWith("aqi")) {

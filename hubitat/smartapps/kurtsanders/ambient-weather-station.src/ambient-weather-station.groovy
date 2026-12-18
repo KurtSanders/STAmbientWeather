@@ -19,10 +19,10 @@
 
 #include kurtsanders.AWSLibrary
 @Field static String PARENT_DEVICE_NAME            = "Ambient Weather Station"
-@Field static final String VERSION                 = "7.1.0"
+@Field static final String VERSION                 = "7.1.1"
 
 //************************************ Version Specific ***********************************
-String appModified()			{ return "Dec-03-2026" }
+String appModified()			{ return "Dec-18-2026" }
 //*************************************** Constants ***************************************
 
 String appNameVersion() 		{ return "Ambient Weather Station " + VERSION }
@@ -503,15 +503,15 @@ def remoteSensorPage() {
                         if (existingRemote && settings["sensor_${cmac}_${i}"] == null) {
                             app.updateSetting("sensor_${cmac}_${i}", [type: "string", value: existingRemote.label])
                         }
-                        if (keys.contains("temp${i}f")) {
+                        if (keys.contains("temp${i}f".toString())) {
                             input(name: "sensor_${cmac}_${i}", type: "text",
                                   title: getImage("checkMarkGreen") + fmtTitle("${stationLabel} Remote #${i} → Temp Sensor"),
                                   defaultValue: existingRemote?.label ?: "Temp Sensor #${i}", required: true, submitOnChange: true)
-                        } else if (keys.contains("soiltemp${i}")) {
+                        } else if (keys.contains("soiltemp${i}".toString())) {
                             input(name: "sensor_${cmac}_${i}", type: "text",
                                   title: getImage("checkMarkGreen") + fmtTitle("${stationLabel} Remote #${i} → Soil Temp Sensor"),
                                   defaultValue: existingRemote?.label ?: "Soil Temp Sensor #${i}", required: true, submitOnChange: true)
-                        } else if (keys.contains("soilhum${i}")) {
+                        } else if (keys.contains("soilhum${i}".toString())) {
                             input(name: "sensor_${cmac}_${i}", type: "text",
                                   title: getImage("checkMarkGreen") + fmtTitle("${stationLabel} Remote #${i} → Soil Moisture Sensor"),
                                   defaultValue: existingRemote?.label ?: "Soil Moisture Sensor #${i}", required: true, submitOnChange: true)
@@ -932,9 +932,9 @@ def addAmbientChildDevices() {
             if (i == 0) {
                 if (keys.contains('tempinf')) defaultLabel = "${stationName} Inside"
             } else {
-                if (keys.contains("temp${i}f")) defaultLabel = "Temp Sensor #${i}"
-                else if (keys.contains("soiltemp${i}")) defaultLabel = "Soil Temp Sensor #${i}"
-                else if (keys.contains("soilhum${i}")) defaultLabel = "Soil Moisture Sensor #${i}"
+                if (keys.contains("temp${i}f".toString())) defaultLabel = "Temp Sensor #${i}"
+                else if (keys.contains("soiltemp${i}".toString())) defaultLabel = "Soil Temp Sensor #${i}"
+                else if (keys.contains("soilhum${i}".toString())) defaultLabel = "Soil Moisture Sensor #${i}"
             }
             String customLabel = settings["sensor_${cmac}_${i}"] ?: ((effectiveMacs.size() == 1) ? settings["${DTHDNIRemoteSensorName()}${i}"] : null)
             String labelVal = customLabel ?: defaultLabel

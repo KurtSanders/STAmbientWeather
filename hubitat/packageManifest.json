@@ -2,13 +2,13 @@
   "packageName": "Ambient Weather Station",
   "author": "Kurt Sanders",
   "minimumHEVersion": "2.5.0",
-  "dateReleased": "2026-12-03",
+  "dateReleased": "2026-12-18",
   "gitHubUrl": "https://github.com/KurtSanders/STAmbientWeather",
   "documentationLink": "https://github.com/KurtSanders/STAmbientWeather/blob/master/README.md",
   "licenseFile": "",
-  "version": "7.1.0",
+  "version": "7.1.1",
   "payPalUrl": "https://www.paypal.com/donate/?hosted_button_id=E4WXT86RTPXDC",
-  "releaseNotes": "Version 7.1.0\n1. Added color-coded HTML tile attributes (comboTile, weatherTile, windSolarTile, rainTile) with Horizontal/Vertical comboTile layout, Compact/Medium/Large/Extra Large text sizes, per-tile toggles, and temperature trend arrows.\n2. Added built-in multi-station OAuth web dashboard (/dashboard) with clickable station links, selectable weather sections, and single-read currentStates JSON.\n3. Reduced hub event churn & CPU: dateutc unchanged-poll skip, gated deleteDeviceData() on Done, minute-precision lastSTupdate, optional emitLegacyAliases toggle, shared AWSLibrary dispatcher, and millisecond math.\n4. Fixed battin 1->100% overwrite, rounded elevation to integer, fixed device Web Link, updated bundle URL to raw.githubusercontent.com, and added Remote Sensor debug logging & State Variable links.",
+  "releaseNotes": "Version 7.1.1\n1. Fixed Groovy GString vs String bug in remoteSensorPage() and addAmbientChildDevices()/addStationChildDevices() that prevented remote temp/soil sensor input boxes and child devices from appearing during setup.\n2. Added battsm* battery support plus date/lastSTupdate timestamps for standalone soil moisture sensors (soilhum*).\n3. Tightened countStationRemoteSensors() regex to require channel digits 1+.\n4. Updated AWSLibrary bundle to v1.4.2.",
   "bundles": [
     {
       "id": "db82c41e-d7e5-4de5-9691-b432b2255500",
