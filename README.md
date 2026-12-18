@@ -1,6 +1,6 @@
 # Ambient Weather® Station™ (AWS) 
 *Hubitat® Integration for Ambient Weather® Stations by SanderSoft™*
-### Hubitat AWS Suite Version: 7.1.0
+### Hubitat AWS Suite Version: 7.1.1
 
 <img src="https://raw.githubusercontent.com/KurtSanders/STAmbientWeather/master/images/readme.png" width="50">[Change-log & Version Release Features](https://github.com/KurtSanders/STAmbientWeather/wiki/Features-by-Version)
 
@@ -17,6 +17,11 @@
 A custom Hubitat® SmartApp integrates weather/environmental data generated from one or more personal [Ambient Weather® stations](https://www.ambientweather.com/ambientnet.html), sensors, and accessories.  
 
 This Hubitat® application provides integration to your [AmbientWeather.net](https://ambientweather.net/) weather data via the [AmbientWeather API](https://ambientweather.docs.apiary.io/#) using a single asynchronous poll (`asynchttpGet`) across all stations on your account. The HE user can set the polling rate of their weather and sensor data from either a manual or automatic refresh cycle (1 min to 180 mins (3 hours)).
+
+### What's New in Version 7.1.1
+* **Fixed Missing Remote Sensor Name Fields & Devices:** Resolved a Groovy `GString` vs. `String` comparison bug in `remoteSensorPage()`, `addAmbientChildDevices()`, and `addStationChildDevices()` (both Parent and Child apps) that prevented remote temperature/soil sensors (`temp1f`–`temp8f`, `soiltemp*`, `soilhum*`) from appearing on the setup screen and from being created as child devices.
+* **Standalone Soil Moisture Sensor (`soilhum*`) Support:** Added `battsm*` battery level mapping (with fallback to `batt*`) plus `date` and `lastSTupdate` timestamp updates for soil moisture-only remote sensors.
+* **Tightened Remote Sensor Detection:** Updated `countStationRemoteSensors()` in `AWSLibrary` (`1.4.2`) to require numeric channel digits (`1+`), preventing false matches on unnumbered keys.
 
 ### What's New in Version 7.1.0
 * **Color-Coded HTML Dashboard Tiles (`comboTile`, `weatherTile`, `windSolarTile`, `rainTile`):**
