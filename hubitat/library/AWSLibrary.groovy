@@ -11,7 +11,7 @@ library (
     name: "AWSLibrary",
     namespace: "kurtsanders",
     documentationLink: "https://github.com/KurtSanders/STAmbientWeather/blob/master/README.md",
-    version: "1.4.2",
+    version: "1.4.3",
     disclaimer: "This library is only for use with SanderSoft Apps and Drivers."
 )
 
@@ -45,7 +45,7 @@ import java.util.regex.Pattern
 @Field static final Pattern PAT_BATT_IDX           = ~/^batt\d.*/
 
 def setLibraryVersion() {
-    state.libraryVersion = "1.4.2"
+    state.libraryVersion = "1.4.3"
 }
 
 def uninstalled() {

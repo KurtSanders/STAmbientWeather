@@ -19,10 +19,10 @@
 
 #include kurtsanders.AWSLibrary
 @Field static String PARENT_DEVICE_NAME            = "Ambient Weather Station"
-@Field static final String VERSION                 = "7.1.1"
+@Field static final String VERSION                 = "7.1.2"
 
 //************************************ Version Specific ***********************************
-String appModified()			{ return "Dec-18-2026" }
+String appModified()			{ return "Dec-20-2026" }
 //*************************************** Constants ***************************************
 
 String appNameVersion() 		{ return "Ambient Weather Station " + VERSION }
@@ -1065,7 +1065,7 @@ void notifyEventsForStation(Map stationObj, Map lastData) {
 
 Boolean lastNotifyDT(lastDT, String eventName) {
     if (!lastDT) return true
-    BigDecimal hours = (((now() - (lastDT as Long)) / 1000.0) / 3600.0).round(1)
+    BigDecimal hours = (((now() - (lastDT as Long)) / 1000.0) / 3600.0).setScale(1, java.math.RoundingMode.HALF_UP)
     Boolean rc = hours >= (state.notifyAlertFreq ?: 24).toInteger()
     logInfo "${eventName} last sent ${hours} hours ago -> ${rc ? 'OK to Notify' : 'TOO EARLY TO SEND'}"
     return rc

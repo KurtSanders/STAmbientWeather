@@ -2,13 +2,13 @@
   "packageName": "Ambient Weather Station",
   "author": "Kurt Sanders",
   "minimumHEVersion": "2.5.0",
-  "dateReleased": "2026-12-18",
+  "dateReleased": "2026-12-20",
   "gitHubUrl": "https://github.com/KurtSanders/STAmbientWeather",
   "documentationLink": "https://github.com/KurtSanders/STAmbientWeather/blob/master/README.md",
   "licenseFile": "",
-  "version": "7.1.1",
+  "version": "7.1.2",
   "payPalUrl": "https://www.paypal.com/donate/?hosted_button_id=E4WXT86RTPXDC",
-  "releaseNotes": "Version 7.1.1\n1. Fixed Groovy GString vs String bug in remoteSensorPage() and addAmbientChildDevices()/addStationChildDevices() that prevented remote temp/soil sensor input boxes and child devices from appearing during setup.\n2. Added battsm* battery support plus date/lastSTupdate timestamps for standalone soil moisture sensors (soilhum*).\n3. Tightened countStationRemoteSensors() regex to require channel digits 1+.\n4. Updated AWSLibrary bundle to v1.4.2.",
+  "releaseNotes": "Version 7.1.2\n1. Fixed MissingMethodException in lastNotifyDT() (both Parent and Child apps) by replacing BigDecimal.round(1) with .setScale(1, java.math.RoundingMode.HALF_UP).\n2. Updated AWSLibrary bundle to v1.4.3.",
   "bundles": [
     {
       "id": "db82c41e-d7e5-4de5-9691-b432b2255500",

@@ -17,9 +17,9 @@
 
 #include kurtsanders.AWSLibrary
 @Field static String PARENT_DEVICE_NAME            = "Ambient Weather Station"
-@Field static final String VERSION                 = "7.1.1"
+@Field static final String VERSION                 = "7.1.2"
 
-String appModified()            { return "Dec-18-2026" }
+String appModified()            { return "Dec-20-2026" }
 String DTHName()                { return PARENT_DEVICE_NAME }
 String DTHRemoteSensorName()    { return PARENT_DEVICE_NAME + " Remote Sensor" }
 String DTHPMSensorName()        { return "Ambient Particulate Monitor" }
@@ -486,7 +486,7 @@ void notifyEvents(Map stationObj, Map lastData) {
 
 Boolean lastNotifyDT(lastDT, String eventName) {
     if (!lastDT) return true
-    BigDecimal hours = (((now() - (lastDT as Long)) / 1000.0) / 3600.0).round(1)
+    BigDecimal hours = (((now() - (lastDT as Long)) / 1000.0) / 3600.0).setScale(1, java.math.RoundingMode.HALF_UP)
     return hours >= (state.notifyAlertFreq ?: 24).toInteger()
 }
 

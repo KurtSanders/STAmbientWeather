@@ -1,6 +1,6 @@
 # Ambient Weather® Station™ (AWS) 
 *Hubitat® Integration for Ambient Weather® Stations by SanderSoft™*
-### Hubitat AWS Suite Version: 7.1.1
+### Hubitat AWS Suite Version: 7.1.2
 
 <img src="https://raw.githubusercontent.com/KurtSanders/STAmbientWeather/master/images/readme.png" width="50">[Change-log & Version Release Features](https://github.com/KurtSanders/STAmbientWeather/wiki/Features-by-Version)
 
@@ -17,6 +17,10 @@
 A custom Hubitat® SmartApp integrates weather/environmental data generated from one or more personal [Ambient Weather® stations](https://www.ambientweather.com/ambientnet.html), sensors, and accessories.  
 
 This Hubitat® application provides integration to your [AmbientWeather.net](https://ambientweather.net/) weather data via the [AmbientWeather API](https://ambientweather.docs.apiary.io/#) using a single asynchronous poll (`asynchttpGet`) across all stations on your account. The HE user can set the polling rate of their weather and sensor data from either a manual or automatic refresh cycle (1 min to 180 mins (3 hours)).
+
+### What's New in Version 7.1.2
+* **Fixed `MissingMethodException` in Notification Throttling (`lastNotifyDT()`):** Replaced `BigDecimal.round(1)` with `.setScale(1, java.math.RoundingMode.HALF_UP)` in both the Parent and Child apps to resolve recurring exceptions on Hubitat C-8 Pro / firmware 2.5.x.
+* **Updated `AWSLibrary` Bundle (`1.4.3`):** Repacked `AmbientWeatherStationLibrary.zip` to keep suite library versioning in sync with `7.1.2`.
 
 ### What's New in Version 7.1.1
 * **Fixed Missing Remote Sensor Name Fields & Devices:** Resolved a Groovy `GString` vs. `String` comparison bug in `remoteSensorPage()`, `addAmbientChildDevices()`, and `addStationChildDevices()` (both Parent and Child apps) that prevented remote temperature/soil sensors (`temp1f`–`temp8f`, `soiltemp*`, `soilhum*`) from appearing on the setup screen and from being created as child devices.
